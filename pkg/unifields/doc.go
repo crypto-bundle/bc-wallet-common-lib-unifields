@@ -87,7 +87,7 @@
 // [UnitfieldList] is the recommended collection with list-manipulation capabilities:
 //
 //	list := unifields.NewUnitfieldList()
-//	list.AddStr("name", "alice")
+//	list.AddStr("alice")
 //	list.Merge(otherList)                     // merge another list (items cloned)
 //	tail := list.GetAfter(0)                  // items from index N onward
 //	list.RemoveAfter(0)                       // drop items after index 0
@@ -106,7 +106,7 @@
 // instances become regular GC garbage when no longer referenced.
 //
 //	stack := unifields.NewUnifieldStack()
-//	stack.Push(unifields.String("key", "value"))
+//	stack.Push(unifields.String("value"))
 //	top := stack.Peek()                       // peek without removing
 //	popped := stack.Pop()                     // remove, clone, return original to pool
 //	all := stack.PopN(3)                      // pop up to 3 elements as clones
@@ -122,8 +122,8 @@
 // The legacy [Unifields] type remains for backward compatibility:
 //
 //	cols := unifields.NewUnifields()
-//	cols.Add(val.String("name", "alice"))       // val.Unifield via Unifielder
-//	cols.Add(ptr.Int("count", 42))              // ptr.UnifieldPtr via Unifielder
+//	cols.Add(val.String("alice"))       // val.Unifield via Unifielder
+//	cols.Add(ptr.Int(42))              // ptr.UnifieldPtr via Unifielder
 //
 // Available methods for both collections:
 //   - NewUnitfieldList() / NewUnifields() — creates an empty collection
@@ -219,8 +219,8 @@
 //
 // | Type/Interface | Purpose                             | Location               |
 // |----------------|-------------------------------------|------------------------|
-// | Unifield       | Single typed value + key (value)    | pkg/unifields/val/     |
-// | UnifieldPtr    | Single typed value + key (pointer)  | pkg/unifields/ptr/     |
+// | Unifield       | Single typed value    | pkg/unifields/val/     |
+// | UnifieldPtr    | Single typed value (pointer)  | pkg/unifields/ptr/     |
 // | Unifielder     | Interface for polymorphic storage   | pkg/unifields/unifielder/ |
 // | UnitfieldList  | Mutable collection with list ops    | pkg/unifields/         |
 // | Unifields      | Immutable collection (deprecated)   | pkg/unifields/         |

@@ -1,5 +1,10 @@
 # Change Log
 
+## [Unreleased]
+
+### Changed
+- Formatted Go source to comply with Code Style Guide (CSG) conventions. Fixed GCI import ordering in test files, removed unused nolint directive from UnifieldPtr struct, cleaned up unused parameters in concurrent tests, added blank lines after control-flow blocks per CSG layout Rule 7 across val and ptr packages, and verified godoc comments on all private helper functions. Documented .golangci.yml exclusion_rules audit findings for potential future cleanup.
+
 ## [v0.0.9] — 2026-10-09
 
 ### Changed 

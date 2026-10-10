@@ -396,14 +396,14 @@ func TestUnitfieldList_ConcurrentAdds(t *testing.T) {
 func TestUnitfieldList_ConcurrentAddAndGet(t *testing.T) {
 	u := NewUnitfieldList()
 	var wg sync.WaitGroup
-	for w := range 10 {
+	for range 10 {
 		wg.Add(1)
-		go func(id int) {
+		go func() {
 			defer wg.Done()
 			for i := range 100 {
 				u.Add(Int(i))
 			}
-		}(w)
+		}()
 	}
 	for range 5 {
 		wg.Add(1)
