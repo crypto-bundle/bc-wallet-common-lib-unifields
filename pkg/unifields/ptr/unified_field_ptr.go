@@ -156,13 +156,16 @@ func (u UnifieldPtr) MarshalToStr(dst *string) error {
 	if dst == nil {
 		return ErrDstNil
 	}
+
 	if u.strP == nil {
 		return ErrEmptyUnifield
 	}
+
 	if u.type_ != valueString {
 		return fmt.Errorf("%w: got %s, want str", ErrTypeMismatch, typeName(u.type_))
 	}
 	*dst = *u.strP
+
 	return nil
 }
 
@@ -175,13 +178,16 @@ func (u UnifieldPtr) MarshalToInt(dst *int) error {
 	if dst == nil {
 		return ErrDstNil
 	}
+
 	if u.i64P == nil {
 		return ErrEmptyUnifield
 	}
+
 	if !isSignedInt(u.type_) {
 		return fmt.Errorf("%w: got %s, want int", ErrTypeMismatch, typeName(u.type_))
 	}
 	*dst = int(*u.i64P)
+
 	return nil
 }
 
@@ -193,13 +199,16 @@ func (u UnifieldPtr) MarshalToInt8(dst *int8) error {
 	if dst == nil {
 		return ErrDstNil
 	}
+
 	if u.i64P == nil {
 		return ErrEmptyUnifield
 	}
+
 	if u.type_ != valueInt8 {
 		return fmt.Errorf("%w: got %s, want int8", ErrTypeMismatch, typeName(u.type_))
 	}
 	*dst = int8(*u.i64P)
+
 	return nil
 }
 
@@ -211,13 +220,16 @@ func (u UnifieldPtr) MarshalToInt16(dst *int16) error {
 	if dst == nil {
 		return ErrDstNil
 	}
+
 	if u.i64P == nil {
 		return ErrEmptyUnifield
 	}
+
 	if u.type_ != valueInt16 {
 		return fmt.Errorf("%w: got %s, want int16", ErrTypeMismatch, typeName(u.type_))
 	}
 	*dst = int16(*u.i64P)
+
 	return nil
 }
 
@@ -229,13 +241,16 @@ func (u UnifieldPtr) MarshalToInt32(dst *int32) error {
 	if dst == nil {
 		return ErrDstNil
 	}
+
 	if u.i64P == nil {
 		return ErrEmptyUnifield
 	}
+
 	if u.type_ != valueInt32 {
 		return fmt.Errorf("%w: got %s, want int32", ErrTypeMismatch, typeName(u.type_))
 	}
 	*dst = int32(*u.i64P)
+
 	return nil
 }
 
@@ -248,13 +263,16 @@ func (u UnifieldPtr) MarshalToInt64(dst *int64) error {
 	if dst == nil {
 		return ErrDstNil
 	}
+
 	if u.i64P == nil {
 		return ErrEmptyUnifield
 	}
+
 	if !isSignedInt(u.type_) {
 		return fmt.Errorf("%w: got %s, want int64", ErrTypeMismatch, typeName(u.type_))
 	}
 	*dst = *u.i64P
+
 	return nil
 }
 
@@ -267,13 +285,16 @@ func (u UnifieldPtr) MarshalToUint(dst *uint) error {
 	if dst == nil {
 		return ErrDstNil
 	}
+
 	if u.u64P == nil {
 		return ErrEmptyUnifield
 	}
+
 	if u.type_ != valueUint {
 		return fmt.Errorf("%w: got %s, want uint", ErrTypeMismatch, typeName(u.type_))
 	}
 	*dst = uint(*u.u64P)
+
 	return nil
 }
 
@@ -285,13 +306,16 @@ func (u UnifieldPtr) MarshalToUint8(dst *uint8) error {
 	if dst == nil {
 		return ErrDstNil
 	}
+
 	if u.u64P == nil {
 		return ErrEmptyUnifield
 	}
+
 	if u.type_ != valueUint8 {
 		return fmt.Errorf("%w: got %s, want uint8", ErrTypeMismatch, typeName(u.type_))
 	}
 	*dst = uint8(*u.u64P)
+
 	return nil
 }
 
@@ -303,13 +327,16 @@ func (u UnifieldPtr) MarshalToUint16(dst *uint16) error {
 	if dst == nil {
 		return ErrDstNil
 	}
+
 	if u.u64P == nil {
 		return ErrEmptyUnifield
 	}
+
 	if u.type_ != valueUint16 {
 		return fmt.Errorf("%w: got %s, want uint16", ErrTypeMismatch, typeName(u.type_))
 	}
 	*dst = uint16(*u.u64P)
+
 	return nil
 }
 
@@ -321,13 +348,16 @@ func (u UnifieldPtr) MarshalToUint32(dst *uint32) error {
 	if dst == nil {
 		return ErrDstNil
 	}
+
 	if u.u64P == nil {
 		return ErrEmptyUnifield
 	}
+
 	if u.type_ != valueUint32 {
 		return fmt.Errorf("%w: got %s, want uint32", ErrTypeMismatch, typeName(u.type_))
 	}
 	*dst = uint32(*u.u64P)
+
 	return nil
 }
 
@@ -340,13 +370,16 @@ func (u UnifieldPtr) MarshalToUint64(dst *uint64) error {
 	if dst == nil {
 		return ErrDstNil
 	}
+
 	if u.u64P == nil {
 		return ErrEmptyUnifield
 	}
+
 	if !isUnsignedInt(u.type_) {
 		return fmt.Errorf("%w: got %s, want uint64", ErrTypeMismatch, typeName(u.type_))
 	}
 	*dst = *u.u64P
+
 	return nil
 }
 
@@ -359,13 +392,16 @@ func (u UnifieldPtr) MarshalToFloat32(dst *float32) error {
 	if dst == nil {
 		return ErrDstNil
 	}
+
 	if u.f64P == nil {
 		return ErrEmptyUnifield
 	}
+
 	if u.type_ != valueFloat32 && u.type_ != valueFloat64 {
 		return fmt.Errorf("%w: got %s, want float32", ErrTypeMismatch, typeName(u.type_))
 	}
 	*dst = float32(*u.f64P)
+
 	return nil
 }
 
@@ -378,13 +414,16 @@ func (u UnifieldPtr) MarshalToFloat64(dst *float64) error {
 	if dst == nil {
 		return ErrDstNil
 	}
+
 	if u.f64P == nil {
 		return ErrEmptyUnifield
 	}
+
 	if u.type_ != valueFloat32 && u.type_ != valueFloat64 {
 		return fmt.Errorf("%w: got %s, want float64", ErrTypeMismatch, typeName(u.type_))
 	}
 	*dst = *u.f64P
+
 	return nil
 }
 
@@ -396,13 +435,16 @@ func (u UnifieldPtr) MarshalToError(dst *error) error {
 	if dst == nil {
 		return ErrDstNil
 	}
+
 	if u.errP == nil {
 		return ErrEmptyUnifield
 	}
+
 	if u.type_ != valueError {
 		return fmt.Errorf("%w: got %s, want error", ErrTypeMismatch, typeName(u.type_))
 	}
 	*dst = u.errP
+
 	return nil
 }
 
@@ -414,13 +456,16 @@ func (u UnifieldPtr) MarshalToTime(dst *time.Time) error {
 	if dst == nil {
 		return ErrDstNil
 	}
+
 	if u.tmP == nil {
 		return ErrEmptyUnifield
 	}
+
 	if u.type_ != valueTime {
 		return fmt.Errorf("%w: got %s, want time.Time", ErrTypeMismatch, typeName(u.type_))
 	}
 	*dst = *u.tmP
+
 	return nil
 }
 
