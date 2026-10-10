@@ -65,6 +65,7 @@ func (u *UnitfieldList) AddAll(flds []unifolderv2.Unifielder) {
 	if len(flds) == 0 {
 		return
 	}
+
 	cloned := make([]unifolderv2.Unifielder, len(flds))
 	for i := range flds {
 		c := flds[i].Clone()
@@ -106,6 +107,7 @@ func (u *UnitfieldList) GetAfter(index uint) []unifolderv2.Unifielder {
 	if idx < 0 || idx >= n {
 		return nil
 	}
+
 	out := make([]unifolderv2.Unifielder, n-idx)
 	copy(out, u.items[idx:])
 	return out
@@ -131,6 +133,7 @@ func (u *UnitfieldList) removeAfterNoLock(index int) {
 	if idx < 0 || idx >= n {
 		return
 	}
+
 	for i := idx + 1; i < n; i++ {
 		returnValToPool(u.items[i])
 	}
@@ -157,6 +160,7 @@ func (u *UnitfieldList) removeBeforeNoLock(index int) {
 	if idx <= 0 || idx >= n {
 		return
 	}
+
 	for _, item := range u.items[:idx] {
 		returnValToPool(item)
 	}
