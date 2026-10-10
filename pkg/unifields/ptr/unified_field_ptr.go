@@ -127,7 +127,7 @@ var (
 //
 // Field layout: error interface + five pointers follow in natural order. Due to
 // alignment constraints with error interface (16B), the struct totals ~80 bytes.
-type UnifieldPtr struct { //nolint:govet // alignment constrained by error+5*pointer types
+type UnifieldPtr struct { // alignment constrained by error+5*pointer types
 	errP  error      // error value stored directly (error is already an interface)
 	i64P  *int64     // pointer to signed int value (nil if not set)
 	u64P  *uint64    // pointer to unsigned int value (nil if not set)
