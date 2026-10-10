@@ -382,7 +382,7 @@ func TestUnitfieldList_ConcurrentAdds(t *testing.T) {
 		go func(id int) {
 			defer wg.Done()
 			for i := range itemsPerGoroutine {
-				u.Add(Int(id*1000+i))
+				u.Add(Int(id*1000 + i))
 			}
 		}(g)
 	}
@@ -432,7 +432,7 @@ func TestUnitfieldList_ConcurrentReadWrite(t *testing.T) {
 		go func(id int) {
 			defer wg.Done()
 			for i := range 100 {
-				u.Add(Int(id*100+i))
+				u.Add(Int(id*100 + i))
 			}
 		}(w)
 	}

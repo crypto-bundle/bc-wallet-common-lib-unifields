@@ -130,7 +130,7 @@ func BenchmarkUnitfieldList_Clear_FastReset(b *testing.B) {
 	for range b.N {
 		u := NewUnitfieldList()
 		for range 200 {
-			u.Add(String(string(rune('a'+len(u.items)%26))))
+			u.Add(String(string(rune('a' + len(u.items)%26))))
 		}
 		u.Clear()
 	}
