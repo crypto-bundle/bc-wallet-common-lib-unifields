@@ -288,7 +288,7 @@ Group tests by target file:
 - `val/unified_field_test.go`: factory + Clone + MarshalTo + error cases (same coverage as ptr)
 - `ptr/unified_field_ptr_test.go`: factory + Clone + MarshalTo + empty access + error cases
 - `val/unified_field_list_test.go`: all UnitfieldList methods — Add, AddAll, Merge (two-lists, self, empty-source, single-element, zero-value receiver), GetAfter (zero/middle/boundary/out-of-range/extra-out), RemoveAfter (keep-head, last-index, out-of-range, extra-out, single-element), RemoveBefore (keep-tail, index-zero, out-of-range, extra-out, single-element), Clear, Items (read-only), polymorphic mix
-- `unified_fields_test.go`: NewUnifields, Add, AddAll, polymorphic val/ptr, AddVal/AddPtr typed tests, ItemsReadOnly, UnitfolderListNew/Typed tests
+- `unified_fields_test.go`: NewUnifields, Add, AddAll, polymorphic val/ptr, AddVal/AddPtr typed tests, ItemsReadOnly, UnitfieldListNew/Typed tests
 
 Each supported type needs: positive test, type-mismatch negative, nil-dst negative, zero-value test.
 
