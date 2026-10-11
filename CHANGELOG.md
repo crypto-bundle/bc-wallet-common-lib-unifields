@@ -1,5 +1,10 @@
 # Change Log
 
+## [v0.0.10] — 2026-10-12
+
+### Improved
+- Code reorganized and cleaned up: improved readability, fixed small issues, and updated internal documentation. These changes make the library faster and easier to maintain, without changing how you use it.
+
 ## [v0.0.9] — 2026-10-09
 
 ### Changed 

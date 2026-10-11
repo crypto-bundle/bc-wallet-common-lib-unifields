@@ -48,21 +48,21 @@ pkg/unifields/
 
 | Type | Factory | Read method | Collection adder | Backing field (val) | Backing field (ptr) |
 |------|---------|-------------|------------------|--------------------|--------------------|
-| string | `String(key, val string)` | `MarshalToStr(dst *string)` | `AddStr` | `str string` | `strP *string` |
-| int | `Int(key, val int)` | `MarshalToInt(dst *int)` | `AddInt` | `i64 int64` | `i64P *int64` |
-| int8 | `Int8(key, val int8)` | `MarshalToInt8(dst *int8)` | `AddInt8` | `i64 int64` | `i64P *int64` |
-| int16 | `Int16(key, val int16)` | `MarshalToInt16(dst *int16)` | `AddInt16` | `i64 int64` | `i64P *int64` |
-| int32 | `Int32(key, val int32)` | `MarshalToInt32(dst *int32)` | `AddInt32` | `i64 int64` | `i64P *int64` |
-| int64 | `Int64(key, val int64)` | `MarshalToInt64(dst *int64)` | `AddInt64` | `i64 int64` | `i64P *int64` |
-| uint | `Uint(key, val uint)` | `MarshalToUint(dst *uint)` | `AddUint` | `u64 uint64` | `u64P *uint64` |
-| uint8 | `Uint8(key, val uint8)` | `MarshalToUint8(dst *uint8)` | `AddUint8` | `u64 uint64` | `u64P *uint64` |
-| uint16 | `Uint16(key, val uint16)` | `MarshalToUint16(dst *uint16)` | `AddUint16` | `u64 uint64` | `u64P *uint64` |
-| uint32 | `Uint32(key, val uint32)` | `MarshalToUint32(dst *uint32)` | `AddUint32` | `u64 uint64` | `u64P *uint64` |
-| uint64 | `Uint64(key, val uint64)` | `MarshalToUint64(dst *uint64)` | `AddUint64` | `u64 uint64` | `u64P *uint64` |
-| float32 | `Float32(key, val float32)` | `MarshalToFloat32(dst *float32)` | `AddFloat32` | `f64 float64` | `f64P *float64` |
-| float64 | `Float64(key, val float64)` | `MarshalToFloat64(dst *float64)` | `AddFloat64` | `f64 float64` | `f64P *float64` |
-| error | `Err(key, val error)` | `MarshalToError(dst *error)` | `AddErr` | `err error` | `errP error` |
-| time.Time | `Time(key, val time.Time)` | `MarshalToTime(dst *time.Time)` | `AddTime` | `tm time.Time` | `tmP *time.Time` |
+| string | `String(val string)` | `MarshalToStr(dst *string)` | `AddStr` | `str string` | `strP *string` |
+| int | `Int(val int)` | `MarshalToInt(dst *int)` | `AddInt` | `i64 int64` | `i64P *int64` |
+| int8 | `Int8(val int8)` | `MarshalToInt8(dst *int8)` | `AddInt8` | `i64 int64` | `i64P *int64` |
+| int16 | `Int16(val int16)` | `MarshalToInt16(dst *int16)` | `AddInt16` | `i64 int64` | `i64P *int64` |
+| int32 | `Int32(val int32)` | `MarshalToInt32(dst *int32)` | `AddInt32` | `i64 int64` | `i64P *int64` |
+| int64 | `Int64(val int64)` | `MarshalToInt64(dst *int64)` | `AddInt64` | `i64 int64` | `i64P *int64` |
+| uint | `Uint(val uint)` | `MarshalToUint(dst *uint)` | `AddUint` | `u64 uint64` | `u64P *uint64` |
+| uint8 | `Uint8(val uint8)` | `MarshalToUint8(dst *uint8)` | `AddUint8` | `u64 uint64` | `u64P *uint64` |
+| uint16 | `Uint16(val uint16)` | `MarshalToUint16(dst *uint16)` | `AddUint16` | `u64 uint64` | `u64P *uint64` |
+| uint32 | `Uint32(val uint32)` | `MarshalToUint32(dst *uint32)` | `AddUint32` | `u64 uint64` | `u64P *uint64` |
+| uint64 | `Uint64(val uint64)` | `MarshalToUint64(dst *uint64)` | `AddUint64` | `u64 uint64` | `u64P *uint64` |
+| float32 | `Float32(val float32)` | `MarshalToFloat32(dst *float32)` | `AddFloat32` | `f64 float64` | `f64P *float64` |
+| float64 | `Float64(val float64)` | `MarshalToFloat64(dst *float64)` | `AddFloat64` | `f64 float64` | `f64P *float64` |
+| error | `Err(val error)` | `MarshalToError(dst *error)` | `AddErr` | `err error` | `errP error` |
+| time.Time | `Time(val time.Time)` | `MarshalToTime(dst *time.Time)` | `AddTime` | `tm time.Time` | `tmP *time.Time` |
 
 ### Thread safety (`UnifieldStack`)
 
@@ -104,7 +104,7 @@ Each exported method delegates to a private `*NoLock` variant that assumes the c
 Each `val.Unifield` uses ONE struct with separate value fields:
 ```go
 type Unifield struct {
-    key   string      // identifier
+    * removed: key field deleted by Plan-009
     err   error       // error value (interface)
     tm    time.Time   // time value
     str   string      // string value
@@ -120,7 +120,7 @@ Only one data field is active at a time; `type_` indicates which one. This zeroe
 Each `ptr.UnifieldPtr` stores pointers to typed values:
 ```go
 type UnifieldPtr struct { //nolint:govet // alignment constrained by string+error+5*pointer types
-    key   string     // identifier key
+    * removed: key field deleted by Plan-009
     errP  error      // error value stored directly (not as pointer)
     i64P  *int64     // pointer to signed int value (nil if not set)
     u64P  *uint64    // pointer to unsigned int value (nil if not set)
@@ -184,7 +184,7 @@ The parent `unifields` package exposes 15 wrapper factory functions that delegat
 import "github.com/crypto-bundle/bc-wallet-common-lib-unifields/pkg/unifields"
 
 // All work through the parent package — no val/ import needed
-f := unifields.String("key", "value")   // delegates to val.String()
+f := unifields.String("value")   // delegates to val.String()
 g := unifields.Int("counter", 42)       // delegates to val.Int()
 h := unifields.Err("err", someErr)      // delegates to val.Err()
 ```
@@ -194,8 +194,8 @@ A type alias `Unifield = val.Unifield` is defined at the parent level so consume
 #### Factory wrapper template (parent unifields package)
 
 ```go
-func TypeName(key string, val <Type>) Unifield { // Unifield is aliased to val.Unifield
-    return valpkg.TypeName(key, val)
+func TypeName(val <Type>) Unifield { // Unifield is aliased to val.Unifield
+    return valpkg.TypeName(val)
 }
 ```
 Single-line delegation. Zero runtime overhead — compiler inlines these calls.
@@ -207,12 +207,12 @@ Single-line delegation. Zero runtime overhead — compiler inlines these calls.
 #### Factory function template (ptr)
 
 ```go
-func TypeName(key string, val Type) UnifieldPtr {
+func TypeName(val Type) UnifieldPtr {
     v := val             // or v := Type(val) if conversion needed
-    return UnifieldPtr{key: key, <field>P: &v, type_: value<Type>}
+    return UnifieldPtr{ <field>P: &v, type_: value<Type>}
 }
 ```
-Return plain struct literal. Heap copy via local variable ensures immutability. For `Err(key, val error)`, passing nil produces an empty UnifieldPtr.
+Return plain struct literal. Heap copy via local variable ensures immutability. For `Err(val error)`, passing nil produces an empty UnifieldPtr.
 
 #### MarshalTo method template (ptr)
 
@@ -235,7 +235,7 @@ func (u UnifieldPtr) MarshalTo<DstType>(dst *DstType) error {
 
 #### Test patterns (ptr)
 
-In addition to positive, type-mismatch, nil-dst, and zero-value tests, ptr tests must cover empty UnifieldPtr access errors (calling any MarshalTo on `{key: "k"}` should return `ErrEmptyUnifield`). Clone separation tests verify that cloned structs have independent `key` and `type_` fields. Note that `Clone()` returns `Unifielder` interface — type assertions in tests must handle the interface-to-concrete cast.
+In addition to positive, type-mismatch, nil-dst, and zero-value tests, ptr tests must cover empty UnifieldPtr access errors (calling any MarshalTo on `{}` should return `ErrEmptyUnifield`). Clone separation tests verify that cloned structs have independent `type_` field. Note that `Clone()` returns `Unifielder` interface — type assertions in tests must handle the interface-to-concrete cast.
 
 ## Build & test commands
 
@@ -254,8 +254,8 @@ Every `.go` file must include the MIT NON-AI license block from `copyright.txt.t
 
 ### Factory function template (val)
 ```go
-func TypeName(key string, val <Type>) Unifield {
-    return Unifield{key: key, <field>: val, type_: value<Type>}
+func TypeName(val <Type>) Unifield {
+    return Unifield{ <field>: val, type_: value<Type>}
 }
 ```
 Return plain struct literal. No nil checks — invalid inputs produce zero-value Unifield (documented behavior).
@@ -288,7 +288,7 @@ Group tests by target file:
 - `val/unified_field_test.go`: factory + Clone + MarshalTo + error cases (same coverage as ptr)
 - `ptr/unified_field_ptr_test.go`: factory + Clone + MarshalTo + empty access + error cases
 - `val/unified_field_list_test.go`: all UnitfieldList methods — Add, AddAll, Merge (two-lists, self, empty-source, single-element, zero-value receiver), GetAfter (zero/middle/boundary/out-of-range/extra-out), RemoveAfter (keep-head, last-index, out-of-range, extra-out, single-element), RemoveBefore (keep-tail, index-zero, out-of-range, extra-out, single-element), Clear, Items (read-only), polymorphic mix
-- `unified_fields_test.go`: NewUnifields, Add, AddAll, polymorphic val/ptr, AddVal/AddPtr typed tests, ItemsReadOnly, UnitfolderListNew/Typed tests
+- `unified_fields_test.go`: NewUnifields, Add, AddAll, polymorphic val/ptr, AddVal/AddPtr typed tests, ItemsReadOnly, UnitfieldListNew/Typed tests
 
 Each supported type needs: positive test, type-mismatch negative, nil-dst negative, zero-value test.
 

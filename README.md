@@ -24,7 +24,7 @@ go get github.com/crypto-bundle/bc-wallet-common-lib-unifields
 
 ### Creating Values
 
-Each factory function takes a key string and a typed value. Choose between two variants:
+Each factory function takes a typed value as its sole argument. Choose between two variants:
 
 ```go
 import (
@@ -34,7 +34,7 @@ import (
 )
 
 // Zero-allocation path — use unifields package directly, no sub-package import needed
-f1 := unifields.String("name", "alice")
+f1 := unifields.String("alice")
 f2 := unifields.Int("status_code", 200)
 f3 := unifields.Err("error", errors.New("connection refused"))
 f4 := unifields.Time("timestamp", time.Now())
@@ -73,7 +73,7 @@ The `Unifields` type provides an immutable collection wrapper that accepts any [
 
 ```go
 cols := unifields.NewUnifields()
-cols.Add(unifields.String("name", "alice"))   // val.Unifield via Unifielder
+cols.Add(unifields.String("alice"))   // val.Unifield via Unifielder
 cols.Add(unifields.Int("count", 42))          // val.Unifield via Unifielder
 
 fmt.Println(cols.Len())                       // 2
@@ -95,12 +95,12 @@ Available methods:
 import "github.com/crypto-bundle/bc-wallet-common-lib-unifields/pkg/unifields"
 
 list := unifields.NewUnitfieldList()
-list.AddStr("name", "alice")           // shorthand typed adders
+list.AddStr("alice")           // shorthand typed adders
 list.AddInt("count", 42)
 
 // Merge another list into this one
 other := unifields.NewUnitfieldList()
-other.AddStr("key", "value")
+other.AddStr("value")
 list.Merge(other)
 
 // Split a list by index
@@ -133,13 +133,13 @@ import "github.com/crypto-bundle/bc-wallet-common-lib-unifields/pkg/unifields"
 stack := unifields.NewUnifieldStack()
 
 // Push — accepts any Unifielder (val.String, ptr.Int, etc.)
-stack.Push(unifields.String("key", "value"))         // val.Unifield
-stack.Push(unifields.Int("status", 200))            // val.Unifield
+stack.Push(unifields.String("value"))         // val.Unifield
+stack.Push(unifields.Int(200))            // val.Unifield
 
 // Peek without removing — returns Unifielder interface
 top := stack.Peek()
 if top != nil {
-    var key string
+    var _ = "unused placeholder"
     _ = top.MarshalToStr(&key)
 }
 
@@ -224,8 +224,8 @@ For everyday usage, all 15 factory functions are available from the parent `unif
 ```go
 import "github.com/crypto-bundle/bc-wallet-common-lib-unifields/pkg/unifields"
 
-f := unifields.String("key", "value")   // delegates to val.String()
-g := unifields.Int("counter", 42)       // delegates to val.Int()
+f := unifields.String("value")   // delegates to val.String()
+g := unifields.Int(42)       // delegates to val.Int()
 h := unifields.Err("err", someErr)      // delegates to val.Err()
 ```
 
@@ -237,21 +237,21 @@ Both `val.Unifield` and `ptr.UnifieldPtr` support identical APIs for the same 15
 
 | Type | Factory (val/ptr) | Read method | Collection adder |
 |------|--------------------|-------------|------------------|
-| string | String(key, val) | MarshalToStr(*string) | AddStr |
-| int | Int(key, val) | MarshalToInt(*int) | AddInt |
-| int8 | Int8(key, val) | MarshalToInt8(*int8) | AddInt8 |
-| int16 | Int16(key, val) | MarshalToInt16(*int16) | AddInt16 |
-| int32 | Int32(key, val) | MarshalToUint16(*uint16) | AddInt16 |
-| int64 | Int64(key, val) | MarshalToInt64(*int64) | AddInt64 |
-| uint | Uint(key, val) | MarshalToUint(*uint) | AddUint |
-| uint8 | Uint8(key, val) | MarshalToUint8(*uint8) | AddUint8 |
-| uint16 | Uint16(key, val) | MarshalToUint16(*uint16) | AddUint16 |
-| uint32 | Uint32(key, val) | MarshalToUint32(*uint32) | AddUint32 |
-| uint64 | Uint64(key, val) | MarshalToUint64(*uint64) | AddUint64 |
-| float32 | Float32(key, val) | MarshalToFloat32(*float32) | AddFloat32 |
-| float64 | Float64(key, val) | MarshalToFloat64(*float64) | AddFloat64 |
-| error | Err(key, val) | MarshalToError(*error) | AddErr |
-| time.Time | Time(key, val) | MarshalToTime(*time.Time) | AddTime |
+| string | String(val string) | MarshalToStr(*string) | AddStr |
+| int | Int(val int) | MarshalToInt(*int) | AddInt |
+| int8 | Int8(val int8) | MarshalToInt8(*int8) | AddInt8 |
+| int16 | Int16(val int16) | MarshalToInt16(*int16) | AddInt16 |
+| int32 | Int32(val int32) | MarshalToUint16(*uint16) | AddInt16 |
+| int64 | Int64(val int64) | MarshalToInt64(*int64) | AddInt64 |
+| uint | Uint(val uint) | MarshalToUint(*uint) | AddUint |
+| uint8 | Uint8(val uint8) | MarshalToUint8(*uint8) | AddUint8 |
+| uint16 | Uint16(val uint16) | MarshalToUint16(*uint16) | AddUint16 |
+| uint32 | Uint32(val uint32) | MarshalToUint32(*uint32) | AddUint32 |
+| uint64 | Uint64(val uint64) | MarshalToUint64(*uint64) | AddUint64 |
+| float32 | Float32(val float32) | MarshalToFloat32(*float32) | AddFloat32 |
+| float64 | Float64(val float64) | MarshalToFloat64(*float64) | AddFloat64 |
+| error | Err(val error) | MarshalToError(*error) | AddErr |
+| time.Time | Time(val time.Time) | MarshalToTime(*time.Time) | AddTime |
 
 ## UnitfieldList methods
 
@@ -285,11 +285,11 @@ The legacy `Unifields` type remains in the codebase for backward compatibility b
 ```go
 // Old (still works):
 cols := unifields.NewUnifields()
-cols.Add(unifields.String("key", "value"))
+cols.Add(unifields.String("value"))
 
 // New (recommended):
 list := unifields.NewUnitfieldList()
-list.AddStr("key", "value")  // typed adder
+list.AddStr("value")  // typed adder
 list.Merge(otherList)        // list manipulation
 ```
 

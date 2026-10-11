@@ -28,11 +28,11 @@
 package unifields
 
 import (
-	unifolderv2 "github.com/crypto-bundle/bc-wallet-common-lib-unifields/pkg/unifields/unifielder"
+	unifielder "github.com/crypto-bundle/bc-wallet-common-lib-unifields/pkg/unifields/unifielder"
 )
 
 // Unifielder is the shared interface implemented by both val.Unifield and ptr.UnifieldPtr.
-type Unifielder = unifolderv2.Unifielder
+type Unifielder = unifielder.Unifielder
 
 // Unifields is an immutable collection supporting both val.Unifield and ptr.UnifieldPtr.
 // External users cannot mutate internal state — all Add operations store clones,
@@ -61,11 +61,13 @@ func (u *Unifields) AddAll(flds []Unifielder) {
 	if len(flds) == 0 {
 		return
 	}
+
 	cloned := make([]Unifielder, len(flds))
 	for i := range flds {
 		c := flds[i].Clone()
 		cloned[i] = c
 	}
+
 	u.items = append(u.items, cloned...)
 }
 
@@ -79,5 +81,6 @@ func (u *Unifields) Len() int {
 func (u *Unifields) Items() []Unifielder {
 	out := make([]Unifielder, len(u.items))
 	copy(out, u.items)
+
 	return out
 }

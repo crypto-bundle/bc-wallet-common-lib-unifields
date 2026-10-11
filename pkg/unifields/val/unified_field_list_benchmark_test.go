@@ -30,7 +30,7 @@ package val
 import (
 	"testing"
 
-	unifolderv2 "github.com/crypto-bundle/bc-wallet-common-lib-unifields/pkg/unifields/unifielder"
+	unifielder "github.com/crypto-bundle/bc-wallet-common-lib-unifields/pkg/unifields/unifielder"
 )
 
 func BenchmarkUnitfieldList_New(b *testing.B) {
@@ -58,7 +58,7 @@ func BenchmarkUnitfieldList_Add_SingleInt(b *testing.B) {
 
 func BenchmarkUnitfieldList_AddAll_10(b *testing.B) {
 	b.ReportAllocs()
-	items := []unifolderv2.Unifielder{
+	items := []unifielder.Unifielder{
 		String("1"), Int(2), String("3"),
 		Int(4), String("5"), Uint(6),
 		Uint64(7), Float32(8.1), Float64(9.9),
@@ -72,7 +72,7 @@ func BenchmarkUnitfieldList_AddAll_10(b *testing.B) {
 
 func BenchmarkUnitfieldList_AddAll_1000(b *testing.B) {
 	b.ReportAllocs()
-	items := make([]unifolderv2.Unifielder, 1000)
+	items := make([]unifielder.Unifielder, 1000)
 	for j := range 1000 {
 		items[j] = String(string(rune(j)))
 	}
@@ -130,7 +130,7 @@ func BenchmarkUnitfieldList_Clear_FastReset(b *testing.B) {
 	for range b.N {
 		u := NewUnitfieldList()
 		for range 200 {
-			u.Add(String(string(rune('a'+len(u.items)%26))))
+			u.Add(String(string(rune('a' + len(u.items)%26))))
 		}
 		u.Clear()
 	}

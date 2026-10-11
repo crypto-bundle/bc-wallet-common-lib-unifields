@@ -87,7 +87,7 @@
 // [UnitfieldList] is the recommended collection with list-manipulation capabilities:
 //
 //	list := unifields.NewUnitfieldList()
-//	list.AddStr("name", "alice")
+//	list.AddStr("alice")
 //	list.Merge(otherList)                     // merge another list (items cloned)
 //	tail := list.GetAfter(0)                  // items from index N onward
 //	list.RemoveAfter(0)                       // drop items after index 0
@@ -106,7 +106,7 @@
 // instances become regular GC garbage when no longer referenced.
 //
 //	stack := unifields.NewUnifieldStack()
-//	stack.Push(unifields.String("key", "value"))
+//	stack.Push(unifields.String("value"))
 //	top := stack.Peek()                       // peek without removing
 //	popped := stack.Pop()                     // remove, clone, return original to pool
 //	all := stack.PopN(3)                      // pop up to 3 elements as clones
@@ -122,8 +122,8 @@
 // The legacy [Unifields] type remains for backward compatibility:
 //
 //	cols := unifields.NewUnifields()
-//	cols.Add(val.String("name", "alice"))       // val.Unifield via Unifielder
-//	cols.Add(ptr.Int("count", 42))              // ptr.UnifieldPtr via Unifielder
+//	cols.Add(val.String("alice"))       // val.Unifield via Unifielder
+//	cols.Add(ptr.Int(42))              // ptr.UnifieldPtr via Unifielder
 //
 // Available methods for both collections:
 //   - NewUnitfieldList() / NewUnifields() — creates an empty collection
@@ -219,8 +219,8 @@
 //
 // | Type/Interface | Purpose                             | Location               |
 // |----------------|-------------------------------------|------------------------|
-// | Unifield       | Single typed value + key (value)    | pkg/unifields/val/     |
-// | UnifieldPtr    | Single typed value + key (pointer)  | pkg/unifields/ptr/     |
+// | Unifield       | Single typed value    | pkg/unifields/val/     |
+// | UnifieldPtr    | Single typed value (pointer)  | pkg/unifields/ptr/     |
 // | Unifielder     | Interface for polymorphic storage   | pkg/unifields/unifielder/ |
 // | UnitfieldList  | Mutable collection with list ops    | pkg/unifields/         |
 // | Unifields      | Immutable collection (deprecated)   | pkg/unifields/         |
@@ -230,27 +230,27 @@
 //
 // | Type | Factory (val/ptr) | Read method | Collection adder |
 // |------|--------------------|-------------|------------------|
-// | string | String(key, val) | MarshalToStr(*string) | AddStr |
-// | int | Int(key, val) | MarshalToInt(*int) | AddInt |
-// | int8 | Int8(key, val) | MarshalToInt8(*int8) | AddInt8 |
-// | int16 | Int16(key, val) | MarshalToInt16(*int16) | AddInt16 |
-// | int32 | Int32(key, val) | MarshalToInt32(*int32) | AddInt32 |
-// | int64 | Int64(key, val) | MarshalToInt64(*int64) | AddInt64 |
-// | uint | Uint(key, val) | MarshalToUint(*uint) | AddUint |
-// | uint8 | Uint8(key, val) | MarshalToUint8(*uint8) | AddUint8 |
-// | uint16 | Uint16(key, val) | MarshalToUint16(*uint16) | AddUint16 |
-// | uint32 | Uint32(key, val) | MarshalToUint32(*uint32) | AddUint32 |
-// | uint64 | Uint64(key, val) | MarshalToUint64(*uint64) | AddUint64 |
-// | float32 | Float32(key, val) | MarshalToFloat32(*float32) | AddFloat32 |
-// | float64 | Float64(key, val) | MarshalToFloat64(*float64) | AddFloat64 |
-// | error | Err(key, val) | MarshalToError(*error) | AddErr |
-// | time.Time | Time(key, val) | MarshalToTime(*time.Time) | AddTime |
+// | string | String(val string) | MarshalToStr(*string) | AddStr |
+// | int | Int(val int) | MarshalToInt(*int) | AddInt |
+// | int8 | Int8(val int8) | MarshalToInt8(*int8) | AddInt8 |
+// | int16 | Int16(val int16) | MarshalToInt16(*int16) | AddInt16 |
+// | int32 | Int32(val int32) | MarshalToInt32(*int32) | AddInt32 |
+// | int64 | Int64(val int64) | MarshalToInt64(*int64) | AddInt64 |
+// | uint | Uint(val uint) | MarshalToUint(*uint) | AddUint |
+// | uint8 | Uint8(val uint8) | MarshalToUint8(*uint8) | AddUint8 |
+// | uint16 | Uint16(val uint16) | MarshalToUint16(*uint16) | AddUint16 |
+// | uint32 | Uint32(val uint32) | MarshalToUint32(*uint32) | AddUint32 |
+// | uint64 | Uint64(val uint64) | MarshalToUint64(*uint64) | AddUint64 |
+// | float32 | Float32(val float32) | MarshalToFloat32(*float32) | AddFloat32 |
+// | float64 | Float64(val float64) | MarshalToFloat64(*float64) | AddFloat64 |
+// | error | Err(val error) | MarshalToError(*error) | AddErr |
+// | time.Time | Time(val time.Time) | MarshalToTime(*time.Time) | AddTime |
 //
 // ### Extension points (adding a new basic type)
 //
 // 1. Add iota constant to `valueType` enum in `pkg/unifields/val/unified_field.go`
 // 2. Add backing field to `Unifield` struct
-// 3. Create factory function in val/ (`func NewType(key string, val Type) Unifield`)
+// 3. Create factory function in val/ (`func NewType(val Type) Unifield`)
 // 4. Create `MarshalToType(dst *Type) error` receiver method in val/
 // 5. Repeat steps 1-4 for ptr/ (`UnifieldPtr` variant)
 // 6. Add Add<Type>() method to `pkg/unifields/unitfield_list.go` (delegates to val factory on UnitfieldList)

@@ -31,7 +31,7 @@ import (
 	"testing"
 	"time"
 
-	unifolderv2 "github.com/crypto-bundle/bc-wallet-common-lib-unifields/pkg/unifields/unifielder"
+	unifielder "github.com/crypto-bundle/bc-wallet-common-lib-unifields/pkg/unifields/unifielder"
 )
 
 // BenchmarkNewUnifieldStack measures constructor allocation overhead.
@@ -67,7 +67,7 @@ func BenchmarkPushLarge(b *testing.B) {
 // BenchmarkPushFieldsVariadic measures variadic PushFields throughput.
 func BenchmarkPushFieldsVariadic(b *testing.B) {
 	b.ReportAllocs()
-	fields := []unifolderv2.Unifielder{
+	fields := []unifielder.Unifielder{
 		String("1"), Int(2), Float64(3.0),
 		Uint(4), String("5"),
 	}
