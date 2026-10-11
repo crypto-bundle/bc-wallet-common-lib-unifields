@@ -30,12 +30,12 @@ package val
 import (
 	"sync"
 
-	unifolderv2 "github.com/crypto-bundle/bc-wallet-common-lib-unifields/pkg/unifields/unifielder"
+	unifielder "github.com/crypto-bundle/bc-wallet-common-lib-unifields/pkg/unifields/unifielder"
 )
 
-// UnifieldStack is a LIFO (Last-In-First-Out) stack backed by a slice of [unifolderv2.Unifielder].
+// UnifieldStack is a LIFO (Last-In-First-Out) stack backed by a slice of [unifielder.Unifielder].
 // The last element pushed is considered the most recent and is returned first by Pop, PopN, GetTop, and Peek.
-// All read/pop operations return the [unifolderv2.Unifielder] interface, enabling polymorphic storage
+// All read/pop operations return the [unifielder.Unifielder] interface, enabling polymorphic storage
 // of both [val.Unifield] and [ptr.UnifieldPtr]. Empty-stack behavior returns nil — no panics,
 // no zero-value structs. Callers must check results before use.
 //
@@ -53,7 +53,7 @@ import (
 //	all := stack.PopN(3)                                // pop up to 3 elements
 //	stack.Clear()                                       // empty the stack
 type UnifieldStack struct {
-	items []unifolderv2.Unifielder
+	items []unifielder.Unifielder
 	mu    sync.RWMutex
 }
 
@@ -61,14 +61,14 @@ type UnifieldStack struct {
 func NewUnifieldStack() *UnifieldStack {
 	return &UnifieldStack{
 		mu:    sync.RWMutex{},
-		items: make([]unifolderv2.Unifielder, 0),
+		items: make([]unifielder.Unifielder, 0),
 	}
 }
 
 // Push adds a single Unifielder onto the top of the stack.
-// Accepts both val.Unifield and ptr.UnifieldPtr via the [unifolderv2.Unifielder] interface.
+// Accepts both val.Unifield and ptr.UnifieldPtr via the [unifielder.Unifielder] interface.
 // Thread-safe: acquires exclusive lock.
-func (s *UnifieldStack) Push(fld unifolderv2.Unifielder) {
+func (s *UnifieldStack) Push(fld unifielder.Unifielder) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -76,7 +76,7 @@ func (s *UnifieldStack) Push(fld unifolderv2.Unifielder) {
 }
 
 // pushNoLock adds fld assuming caller holds s.mu.Lock(). Not safe externally.
-func (s *UnifieldStack) pushNoLock(fld unifolderv2.Unifielder) {
+func (s *UnifieldStack) pushNoLock(fld unifielder.Unifielder) {
 	s.items = append(s.items, fld.Clone())
 }
 
@@ -85,7 +85,7 @@ func (s *UnifieldStack) pushNoLock(fld unifolderv2.Unifielder) {
 // a caller-supplied Unifielder after this call does not affect the stack's contents.
 // If fields is nil or empty, this is a no-op.
 // Thread-safe: acquires exclusive lock.
-func (s *UnifieldStack) PushFields(fields ...unifolderv2.Unifielder) {
+func (s *UnifieldStack) PushFields(fields ...unifielder.Unifielder) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -93,7 +93,7 @@ func (s *UnifieldStack) PushFields(fields ...unifolderv2.Unifielder) {
 }
 
 // pushFieldsNoLock adds fields assuming caller holds s.mu.Lock(). Not safe externally.
-func (s *UnifieldStack) pushFieldsNoLock(fields []unifolderv2.Unifielder) {
+func (s *UnifieldStack) pushFieldsNoLock(fields []unifielder.Unifielder) {
 	if len(fields) == 0 {
 		return
 	}
@@ -107,7 +107,7 @@ func (s *UnifieldStack) pushFieldsNoLock(fields []unifolderv2.Unifielder) {
 // Returns nil when the stack is empty. Follows the [UnitfieldList] convention:
 // single return value, nil on empty, never panics.
 // Thread-safe: acquires exclusive lock.
-func (s *UnifieldStack) Pop() unifolderv2.Unifielder { //nolint:ireturn
+func (s *UnifieldStack) Pop() unifielder.Unifielder { //nolint:ireturn
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -116,7 +116,7 @@ func (s *UnifieldStack) Pop() unifolderv2.Unifielder { //nolint:ireturn
 
 // pop removes and returns the top element from the stack.
 // Caller must hold s.mu.Lock(). Not safe externally.
-func (s *UnifieldStack) pop() unifolderv2.Unifielder { //nolint:ireturn
+func (s *UnifieldStack) pop() unifielder.Unifielder { //nolint:ireturn
 	n := len(s.items)
 	if n == 0 {
 		return nil
@@ -131,7 +131,7 @@ func (s *UnifieldStack) pop() unifolderv2.Unifielder { //nolint:ireturn
 }
 
 // PopField is an alias for [Pop]. Both names perform the same operation.
-func (s *UnifieldStack) PopField() unifolderv2.Unifielder { //nolint:ireturn
+func (s *UnifieldStack) PopField() unifielder.Unifielder { //nolint:ireturn
 	return s.Pop()
 }
 
@@ -140,7 +140,7 @@ func (s *UnifieldStack) PopField() unifolderv2.Unifielder { //nolint:ireturn
 // When count exceeds the stack length, all elements are popped.
 // Elements are returned in bottom-to-top order (slice order), not reversed LIFO.
 // Thread-safe: acquires exclusive lock.
-func (s *UnifieldStack) PopN(count int) []unifolderv2.Unifielder {
+func (s *UnifieldStack) PopN(count int) []unifielder.Unifielder {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -148,14 +148,14 @@ func (s *UnifieldStack) PopN(count int) []unifolderv2.Unifielder {
 }
 
 // popNNolockInt pops count elements assuming caller holds s.mu.Lock(). Not safe externally.
-func (s *UnifieldStack) popNNolockInt(count int) []unifolderv2.Unifielder {
+func (s *UnifieldStack) popNNolockInt(count int) []unifielder.Unifielder {
 	if count <= 0 || len(s.items) == 0 {
 		return nil
 	}
 
 	if count >= len(s.items) {
 		// Branch A: pop all elements
-		result := make([]unifolderv2.Unifielder, len(s.items))
+		result := make([]unifielder.Unifielder, len(s.items))
 		for i := range len(s.items) {
 			result[i] = s.items[i].Clone() // clone each element
 			returnValToPool(s.items[i])    // pool original
@@ -169,7 +169,7 @@ func (s *UnifieldStack) popNNolockInt(count int) []unifolderv2.Unifielder {
 	// Branch B: pop partial from top
 	startIdx := len(s.items) - count
 
-	result := make([]unifolderv2.Unifielder, count)
+	result := make([]unifielder.Unifielder, count)
 	for i := startIdx; i < len(s.items); i++ {
 		result[i-startIdx] = s.items[i].Clone() // clone each element
 		returnValToPool(s.items[i])             // pool original
@@ -219,7 +219,7 @@ func (s *UnifieldStack) lenNoLock() int {
 // Returns nil when the stack is empty. Follows the [UnitfieldList] convention:
 // single return value, nil on empty, never panics.
 // Thread-safe: acquires shared read lock, allowing concurrent readers.
-func (s *UnifieldStack) GetTop() unifolderv2.Unifielder { //nolint:ireturn
+func (s *UnifieldStack) GetTop() unifielder.Unifielder { //nolint:ireturn
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
@@ -227,7 +227,7 @@ func (s *UnifieldStack) GetTop() unifolderv2.Unifielder { //nolint:ireturn
 }
 
 // getTopNoLock returns the top element assuming caller holds s.mu.RLock(). Not safe externally.
-func (s *UnifieldStack) getTopNoLock() unifolderv2.Unifielder { //nolint:ireturn
+func (s *UnifieldStack) getTopNoLock() unifielder.Unifielder { //nolint:ireturn
 	n := len(s.items)
 	if n == 0 {
 		return nil
@@ -238,7 +238,7 @@ func (s *UnifieldStack) getTopNoLock() unifolderv2.Unifielder { //nolint:ireturn
 
 // Peek is an alias for [GetTop]. Both names peek at the top element without popping.
 // Thread-safe: acquires shared read lock.
-func (s *UnifieldStack) Peek() unifolderv2.Unifielder { //nolint:ireturn
+func (s *UnifieldStack) Peek() unifielder.Unifielder { //nolint:ireturn
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
@@ -249,7 +249,7 @@ func (s *UnifieldStack) Peek() unifolderv2.Unifielder { //nolint:ireturn
 // The stack becomes empty afterward (equivalent to Pop + Clear combined).
 // Items returned are clones; originals are returned to the pool.
 // Thread-safe: acquires exclusive lock.
-func (s *UnifieldStack) Flush() []unifolderv2.Unifielder {
+func (s *UnifieldStack) Flush() []unifielder.Unifielder {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -258,13 +258,13 @@ func (s *UnifieldStack) Flush() []unifolderv2.Unifielder {
 
 // flush removes and returns all items, returning originals to the pool.
 // Caller must hold s.mu.Lock(). Not safe externally.
-func (s *UnifieldStack) flush() []unifolderv2.Unifielder {
+func (s *UnifieldStack) flush() []unifielder.Unifielder {
 	n := len(s.items)
 	if n == 0 {
 		return nil
 	}
 
-	result := make([]unifolderv2.Unifielder, n)
+	result := make([]unifielder.Unifielder, n)
 	for i := range n {
 		result[i] = s.items[i].Clone()
 		returnValToPool(s.items[i])

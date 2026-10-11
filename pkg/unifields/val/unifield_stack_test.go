@@ -31,7 +31,7 @@ import (
 	"testing"
 	"time"
 
-	unifolderv2 "github.com/crypto-bundle/bc-wallet-common-lib-unifields/pkg/unifields/unifielder"
+	unifielder "github.com/crypto-bundle/bc-wallet-common-lib-unifields/pkg/unifields/unifielder"
 )
 
 // TestNewUnifieldStack verifies that the constructor returns a non-nil pointer with Len()==0.
@@ -79,7 +79,7 @@ func TestPushFields(t *testing.T) {
 
 	stack := NewUnifieldStack()
 
-	fields := []unifolderv2.Unifielder{
+	fields := []unifielder.Unifielder{
 		String("one"),
 		Int(2),
 		Float64(3.0),
@@ -105,7 +105,7 @@ func TestPushFieldsNilSlice(t *testing.T) {
 		t.Errorf("expected Len() == 0 after nil PushFields, got %d", stack.Len())
 	}
 
-	var fields []unifolderv2.Unifielder = nil
+	var fields []unifielder.Unifielder = nil
 	stack.PushFields(fields...)
 	if stack.Len() != 0 {
 		t.Errorf("expected Len() == 0 after nil slice PushFields, got %d", stack.Len())

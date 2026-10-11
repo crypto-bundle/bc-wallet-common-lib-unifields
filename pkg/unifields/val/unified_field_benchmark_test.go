@@ -33,7 +33,7 @@ import (
 	"time"
 
 	"github.com/crypto-bundle/bc-wallet-common-lib-unifields/pkg/unifields/ptr"
-	unifolderv2 "github.com/crypto-bundle/bc-wallet-common-lib-unifields/pkg/unifields/unifielder"
+	unifielder "github.com/crypto-bundle/bc-wallet-common-lib-unifields/pkg/unifields/unifielder"
 )
 
 var errBenchmark = errors.New("benchmark error")
@@ -389,13 +389,13 @@ func BenchmarkCollectionAddPtr_Time(b *testing.B) {
 
 // helper type for benchmark collections -- mirrors unifields.Unifields internally.
 type benchmarkCollection struct {
-	items []unifolderv2.Unifielder
+	items []unifielder.Unifielder
 }
 
 func NewBenchmarkCollection() *benchmarkCollection {
-	return &benchmarkCollection{items: make([]unifolderv2.Unifielder, 0, 64)}
+	return &benchmarkCollection{items: make([]unifielder.Unifielder, 0, 64)}
 }
 
-func (c *benchmarkCollection) Add(f unifolderv2.Unifielder) {
+func (c *benchmarkCollection) Add(f unifielder.Unifielder) {
 	c.items = append(c.items, f)
 }

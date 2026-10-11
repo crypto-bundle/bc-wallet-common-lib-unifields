@@ -31,7 +31,7 @@ import (
 	"sync"
 	"time"
 
-	unifolderv2 "github.com/crypto-bundle/bc-wallet-common-lib-unifields/pkg/unifields/unifielder"
+	unifielder "github.com/crypto-bundle/bc-wallet-common-lib-unifields/pkg/unifields/unifielder"
 )
 
 // UnitfieldList is an immutable collection supporting both val.Unifield and ptr.UnifieldPtr
@@ -39,18 +39,18 @@ import (
 // operations store clones, ensuring that modifying a returned Unifielder does not affect
 // the collection's contents.
 type UnitfieldList struct {
-	items []unifolderv2.Unifielder
+	items []unifielder.Unifielder
 	mu    sync.RWMutex
 }
 
 // NewUnitfieldList creates a new empty UnitfieldList with zero-length items slice.
 func NewUnitfieldList() *UnitfieldList {
-	return &UnitfieldList{items: make([]unifolderv2.Unifielder, 0)}
+	return &UnitfieldList{items: make([]unifielder.Unifielder, 0)}
 }
 
 // Add appends a clone of the given Unifielder to the collection.
 // Accepts both val.Unifield and ptr.UnifieldPtr implementations.
-func (u *UnitfieldList) Add(fld unifolderv2.Unifielder) {
+func (u *UnitfieldList) Add(fld unifielder.Unifielder) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 
@@ -60,7 +60,7 @@ func (u *UnitfieldList) Add(fld unifolderv2.Unifielder) {
 
 // AddAll appends clones of all given Unifielders to the collection.
 // If flds is empty or nil, this is a no-op.
-func (u *UnitfieldList) AddAll(flds []unifolderv2.Unifielder) {
+func (u *UnitfieldList) AddAll(flds []unifielder.Unifielder) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 
@@ -68,11 +68,12 @@ func (u *UnitfieldList) AddAll(flds []unifolderv2.Unifielder) {
 		return
 	}
 
-	cloned := make([]unifolderv2.Unifielder, len(flds))
+	cloned := make([]unifielder.Unifielder, len(flds))
 	for i := range flds {
 		c := flds[i].Clone()
 		cloned[i] = c
 	}
+
 	u.items = append(u.items, cloned...)
 }
 
@@ -103,7 +104,7 @@ func (u *UnitfieldList) mergeNoLock(source *UnitfieldList) {
 
 // GetAfter returns a read-only copy of items starting at the given index (inclusive).
 // Returns an empty slice when index >= len(items); never panics on out-of-range indices.
-func (u *UnitfieldList) GetAfter(index uint) []unifolderv2.Unifielder {
+func (u *UnitfieldList) GetAfter(index uint) []unifielder.Unifielder {
 	u.mu.RLock()
 	defer u.mu.RUnlock()
 
@@ -113,8 +114,9 @@ func (u *UnitfieldList) GetAfter(index uint) []unifolderv2.Unifielder {
 		return nil
 	}
 
-	out := make([]unifolderv2.Unifielder, n-idx)
+	out := make([]unifielder.Unifielder, n-idx)
 	copy(out, u.items[idx:])
+
 	return out
 }
 
@@ -143,6 +145,7 @@ func (u *UnitfieldList) removeAfterNoLock(index int) {
 	for i := idx + 1; i < n; i++ {
 		returnValToPool(u.items[i])
 	}
+
 	u.items = u.items[:idx+1]
 }
 
@@ -171,6 +174,7 @@ func (u *UnitfieldList) removeBeforeNoLock(index int) {
 	for _, item := range u.items[:idx] {
 		returnValToPool(item)
 	}
+
 	u.items = u.items[idx:]
 }
 
@@ -180,6 +184,7 @@ func (u *UnitfieldList) clearNoLock() {
 	for _, item := range u.items {
 		returnValToPool(item)
 	}
+
 	u.items = u.items[:0]
 }
 
@@ -203,12 +208,13 @@ func (u *UnitfieldList) Len() int {
 
 // Items returns a defensive copy of all stored Unifielders.
 // Modifying the returned slice has no effect on the list's internal state.
-func (u *UnitfieldList) Items() []unifolderv2.Unifielder {
+func (u *UnitfieldList) Items() []unifielder.Unifielder {
 	u.mu.RLock()
 	defer u.mu.RUnlock()
 
-	out := make([]unifolderv2.Unifielder, len(u.items))
+	out := make([]unifielder.Unifielder, len(u.items))
 	copy(out, u.items)
+
 	return out
 }
 

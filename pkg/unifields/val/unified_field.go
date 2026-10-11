@@ -33,7 +33,7 @@ import (
 	"sync"
 	"time"
 
-	unifolderv2 "github.com/crypto-bundle/bc-wallet-common-lib-unifields/pkg/unifields/unifielder"
+	unifielder "github.com/crypto-bundle/bc-wallet-common-lib-unifields/pkg/unifields/unifielder"
 )
 
 // valueType identifies the stored datatype inside a Unifield instance.
@@ -98,7 +98,7 @@ func (u *Unifield) resetToZero() {
 // returnValToPool safely returns only val.Unifield items to the pool.
 // Non-val.Unifield items (e.g. *ptr.UnifieldPtr) are silently skipped —
 // they become regular GC garbage when no longer referenced.
-func returnValToPool(item unifolderv2.Unifielder) {
+func returnValToPool(item unifielder.Unifielder) {
 	if u, ok := item.(Unifield); ok {
 		unifieldPool.Put(&u)
 	}
@@ -110,6 +110,7 @@ func String(val string) Unifield {
 	u.resetToZero()
 	u.str = val
 	u.type_ = valueString
+
 	return *u
 }
 
@@ -119,6 +120,7 @@ func Int(val int) Unifield {
 	u.resetToZero()
 	u.i64 = int64(val)
 	u.type_ = valueInt
+
 	return *u
 }
 
@@ -128,6 +130,7 @@ func Int8(val int8) Unifield {
 	u.resetToZero()
 	u.i64 = int64(val)
 	u.type_ = valueInt8
+
 	return *u
 }
 
@@ -137,6 +140,7 @@ func Int16(val int16) Unifield {
 	u.resetToZero()
 	u.i64 = int64(val)
 	u.type_ = valueInt16
+
 	return *u
 }
 
@@ -146,6 +150,7 @@ func Int32(val int32) Unifield {
 	u.resetToZero()
 	u.i64 = int64(val)
 	u.type_ = valueInt32
+
 	return *u
 }
 
@@ -155,6 +160,7 @@ func Int64(val int64) Unifield {
 	u.resetToZero()
 	u.i64 = val
 	u.type_ = valueInt64
+
 	return *u
 }
 
@@ -164,6 +170,7 @@ func Uint(val uint) Unifield {
 	u.resetToZero()
 	u.u64 = uint64(val)
 	u.type_ = valueUint
+
 	return *u
 }
 
@@ -173,6 +180,7 @@ func Uint8(val uint8) Unifield {
 	u.resetToZero()
 	u.u64 = uint64(val)
 	u.type_ = valueUint8
+
 	return *u
 }
 
@@ -182,6 +190,7 @@ func Uint16(val uint16) Unifield {
 	u.resetToZero()
 	u.u64 = uint64(val)
 	u.type_ = valueUint16
+
 	return *u
 }
 
@@ -191,6 +200,7 @@ func Uint32(val uint32) Unifield {
 	u.resetToZero()
 	u.u64 = uint64(val)
 	u.type_ = valueUint32
+
 	return *u
 }
 
@@ -200,6 +210,7 @@ func Uint64(val uint64) Unifield {
 	u.resetToZero()
 	u.u64 = val
 	u.type_ = valueUint64
+
 	return *u
 }
 
@@ -209,6 +220,7 @@ func Float32(val float32) Unifield {
 	u.resetToZero()
 	u.f64 = float64(val)
 	u.type_ = valueFloat32
+
 	return *u
 }
 
@@ -218,6 +230,7 @@ func Float64(val float64) Unifield {
 	u.resetToZero()
 	u.f64 = val
 	u.type_ = valueFloat64
+
 	return *u
 }
 
@@ -227,6 +240,7 @@ func Err(val error) Unifield {
 	u.resetToZero()
 	u.err = val
 	u.type_ = valueError
+
 	return *u
 }
 
@@ -236,12 +250,13 @@ func Time(val time.Time) Unifield {
 	u.resetToZero()
 	u.tm = val
 	u.type_ = valueTime
+
 	return *u
 }
 
 // Clone returns a shallow copy of the Unifield implementing Unifielder. Since all fields
 // except error (an interface) are pure values, this preserves all stored values correctly.
-func (u Unifield) Clone() unifolderv2.Unifielder { //nolint:ireturn // intentionally returns interface for polymorphic collections
+func (u Unifield) Clone() unifielder.Unifielder { //nolint:ireturn // intentionally returns interface for polymorphic collections
 	return u
 }
 
@@ -257,6 +272,7 @@ func (u Unifield) MarshalToStr(dst *string) error {
 	if u.type_ != valueString {
 		return fmt.Errorf("%w: got %s, want str", ErrTypeMismatch, typeName(u.type_))
 	}
+
 	*dst = u.str
 
 	return nil
@@ -271,6 +287,7 @@ func (u Unifield) MarshalToInt(dst *int) error {
 	if !isSignedInt(u.type_) {
 		return fmt.Errorf("%w: got %s, want int", ErrTypeMismatch, typeName(u.type_))
 	}
+
 	*dst = int(u.i64)
 
 	return nil
@@ -285,6 +302,7 @@ func (u Unifield) MarshalToInt8(dst *int8) error {
 	if !isSignedInt(u.type_) {
 		return fmt.Errorf("%w: got %s, want int8", ErrTypeMismatch, typeName(u.type_))
 	}
+
 	*dst = int8(u.i64)
 
 	return nil
@@ -299,6 +317,7 @@ func (u Unifield) MarshalToInt16(dst *int16) error {
 	if !isSignedInt(u.type_) {
 		return fmt.Errorf("%w: got %s, want int16", ErrTypeMismatch, typeName(u.type_))
 	}
+
 	*dst = int16(u.i64)
 
 	return nil
@@ -313,6 +332,7 @@ func (u Unifield) MarshalToInt32(dst *int32) error {
 	if !isSignedInt(u.type_) {
 		return fmt.Errorf("%w: got %s, want int32", ErrTypeMismatch, typeName(u.type_))
 	}
+
 	*dst = int32(u.i64)
 
 	return nil
@@ -327,6 +347,7 @@ func (u Unifield) MarshalToInt64(dst *int64) error {
 	if !isSignedInt(u.type_) {
 		return fmt.Errorf("%w: got %s, want int64", ErrTypeMismatch, typeName(u.type_))
 	}
+
 	*dst = u.i64
 
 	return nil
@@ -341,6 +362,7 @@ func (u Unifield) MarshalToUint(dst *uint) error {
 	if !isUnsignedInt(u.type_) {
 		return fmt.Errorf("%w: got %s, want uint", ErrTypeMismatch, typeName(u.type_))
 	}
+
 	*dst = uint(u.u64)
 
 	return nil
@@ -355,6 +377,7 @@ func (u Unifield) MarshalToUint8(dst *uint8) error {
 	if !isUnsignedInt(u.type_) {
 		return fmt.Errorf("%w: got %s, want uint8", ErrTypeMismatch, typeName(u.type_))
 	}
+
 	*dst = uint8(u.u64)
 
 	return nil
@@ -369,6 +392,7 @@ func (u Unifield) MarshalToUint16(dst *uint16) error {
 	if !isUnsignedInt(u.type_) {
 		return fmt.Errorf("%w: got %s, want uint16", ErrTypeMismatch, typeName(u.type_))
 	}
+
 	*dst = uint16(u.u64)
 
 	return nil
@@ -383,6 +407,7 @@ func (u Unifield) MarshalToUint32(dst *uint32) error {
 	if !isUnsignedInt(u.type_) {
 		return fmt.Errorf("%w: got %s, want uint32", ErrTypeMismatch, typeName(u.type_))
 	}
+
 	*dst = uint32(u.u64)
 
 	return nil
@@ -397,6 +422,7 @@ func (u Unifield) MarshalToUint64(dst *uint64) error {
 	if !isUnsignedInt(u.type_) {
 		return fmt.Errorf("%w: got %s, want uint64", ErrTypeMismatch, typeName(u.type_))
 	}
+
 	*dst = u.u64
 
 	return nil
@@ -412,6 +438,7 @@ func (u Unifield) MarshalToFloat32(dst *float32) error {
 	if u.type_ != valueFloat32 && u.type_ != valueFloat64 {
 		return fmt.Errorf("%w: got %s, want float32", ErrTypeMismatch, typeName(u.type_))
 	}
+
 	*dst = float32(u.f64)
 
 	return nil
@@ -427,6 +454,7 @@ func (u Unifield) MarshalToFloat64(dst *float64) error {
 	if u.type_ != valueFloat32 && u.type_ != valueFloat64 {
 		return fmt.Errorf("%w: got %s, want float64", ErrTypeMismatch, typeName(u.type_))
 	}
+
 	*dst = u.f64
 
 	return nil
@@ -441,6 +469,7 @@ func (u Unifield) MarshalToError(dst *error) error {
 	if u.type_ != valueError {
 		return fmt.Errorf("%w: got %s, want error", ErrTypeMismatch, typeName(u.type_))
 	}
+
 	*dst = u.err
 
 	return nil
@@ -455,6 +484,7 @@ func (u Unifield) MarshalToTime(dst *time.Time) error {
 	if u.type_ != valueTime {
 		return fmt.Errorf("%w: got %s, want time.Time", ErrTypeMismatch, typeName(u.type_))
 	}
+
 	*dst = u.tm
 
 	return nil
@@ -464,38 +494,55 @@ func (u Unifield) MarshalToTime(dst *time.Time) error {
 func typeName(t valueType) string {
 	switch t {
 	case valueEmpty:
+
 		return "empty"
 	case valueString:
+
 		return "str"
 	case valueInt:
+
 		return "int"
 	case valueInt8:
+
 		return "int8"
 	case valueInt16:
+
 		return "int16"
 	case valueInt32:
+
 		return "int32"
 	case valueInt64:
+
 		return "int64"
 	case valueUint:
+
 		return "uint"
 	case valueUint8:
+
 		return "uint8"
 	case valueUint16:
+
 		return "uint16"
 	case valueUint32:
+
 		return "uint32"
 	case valueUint64:
+
 		return "uint64"
 	case valueFloat32:
+
 		return "float32"
 	case valueFloat64:
+
 		return "float64"
 	case valueError:
+
 		return "error"
 	case valueTime:
+
 		return "time.Time"
 	default:
+
 		return "unknown"
 	}
 }

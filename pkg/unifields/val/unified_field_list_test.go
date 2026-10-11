@@ -32,7 +32,7 @@ import (
 	"testing"
 	"time"
 
-	unifolderv2 "github.com/crypto-bundle/bc-wallet-common-lib-unifields/pkg/unifields/unifielder"
+	unifielder "github.com/crypto-bundle/bc-wallet-common-lib-unifields/pkg/unifields/unifielder"
 )
 
 func TestNewUnitfieldList_Empty(t *testing.T) {
@@ -83,7 +83,7 @@ func TestUnitfieldList_Add_AllTypes(t *testing.T) {
 
 func TestUnitfieldList_AddAll_Multiple(t *testing.T) {
 	u := NewUnitfieldList()
-	items := []unifolderv2.Unifielder{
+	items := []unifielder.Unifielder{
 		String("one"),
 		Int(2),
 		String("three"),
@@ -99,7 +99,7 @@ func TestUnitfieldList_AddAll_Multiple(t *testing.T) {
 func TestUnitfieldList_AddAll_EmptySlice(t *testing.T) {
 	u := NewUnitfieldList()
 	initLen := u.Len()
-	u.AddAll([]unifolderv2.Unifielder{})
+	u.AddAll([]unifielder.Unifielder{})
 	if u.Len() != initLen {
 		t.Error("AddAll([]) should be no-op")
 	}
@@ -145,7 +145,7 @@ func TestUnitfieldList_Merge_TwoLists(t *testing.T) {
 
 	// Build listB directly using value struct since we're in the val package.
 	listB := &UnitfieldList{
-		items: []unifolderv2.Unifielder{String("b"), Int(2)},
+		items: []unifielder.Unifielder{String("b"), Int(2)},
 	}
 	listA.Merge(listB)
 	if listA.Len() != 4 {
@@ -181,7 +181,7 @@ func TestUnitfieldList_Merge_EmptySource(t *testing.T) {
 
 func TestUnitfieldList_Merge_SingleElementSource(t *testing.T) {
 	dst := NewUnitfieldList()
-	src := &UnitfieldList{items: []unifolderv2.Unifielder{String("element")}}
+	src := &UnitfieldList{items: []unifielder.Unifielder{String("element")}}
 	dst.Merge(src)
 	if dst.Len() != 1 {
 		t.Errorf("expected 1 item, got %d", dst.Len())
