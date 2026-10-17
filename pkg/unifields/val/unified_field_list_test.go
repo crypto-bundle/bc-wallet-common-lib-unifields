@@ -28,6 +28,7 @@
 package val
 
 import (
+	"fmt"
 	"sync"
 	"testing"
 	"time"
@@ -452,4 +453,295 @@ func TestUnitfieldList_ConcurrentReadWrite(t *testing.T) {
 		u.Clear()
 	}()
 	wg.Wait()
+}
+
+// --- MergeWithClb tests ---
+
+func TestUnitfieldList_MergeWithClb_Normal(t *testing.T) {
+	listA := NewUnitfieldList()
+	listA.Add(String("existing"))
+
+	listB := &UnitfieldList{
+		items: []unifielder.Unifielder{String("from-b"), Int(99)},
+	}
+
+	called := 0
+	err := listA.MergeWithClb(listB, func(field unifielder.Unifielder) error {
+		called++
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if called != 2 {
+		t.Fatalf("expected clb called 2 times, got %d", called)
+	}
+	if listA.Len() != 3 {
+		t.Fatalf("expected 3 items, got %d", listA.Len())
+	}
+}
+
+func TestUnitfieldList_MergeWithClb_AbortOnError(t *testing.T) {
+	listA := NewUnitfieldList()
+	listA.Add(String("a"))
+
+	listB := &UnitfieldList{
+		items: []unifielder.Unifielder{String("ok"), String("fail"), String("skip")},
+	}
+
+	callOrder := 0
+	err := listA.MergeWithClb(listB, func(field unifielder.Unifielder) error {
+		callOrder++
+		if callOrder == 2 {
+			return ErrTypeMismatch // abort on second item
+		}
+		return nil
+	})
+	if err == nil {
+		t.Fatal("expected error from MergeWithClb")
+	}
+	// All-or-nothing: nothing should be appended
+	if listA.Len() != 1 {
+		t.Fatalf("expected 1 item (all-or-nothing), got %d", listA.Len())
+	}
+}
+
+func TestUnitfieldList_MergeWithClb_NilSource(t *testing.T) {
+	listA := NewUnitfieldList()
+	listA.Add(String("only"))
+
+	err := listA.MergeWithClb(nil, func(field unifielder.Unifielder) error {
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if listA.Len() != 1 {
+		t.Errorf("expected no-op for nil source, got Len=%d", listA.Len())
+	}
+}
+
+// --- AddAllWithClb tests ---
+
+func TestUnitfieldList_AddAllWithClb_Normal(t *testing.T) {
+	u := NewUnitfieldList()
+	items := []unifielder.Unifielder{String("x"), Int(7)}
+
+	called := 0
+	err := u.AddAllWithClb(items, func(field unifielder.Unifielder) error {
+		called++
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if called != 2 {
+		t.Fatalf("expected clb called 2 times, got %d", called)
+	}
+	if u.Len() != 2 {
+		t.Fatalf("expected 2 items, got %d", u.Len())
+	}
+}
+
+func TestUnitfieldList_AddAllWithClb_AbortOnError(t *testing.T) {
+	u := NewUnitfieldList()
+	items := []unifielder.Unifielder{String("ok"), String("bad"), String("skip")}
+
+	callOrder := 0
+	err := u.AddAllWithClb(items, func(field unifielder.Unifielder) error {
+		callOrder++
+		if callOrder == 2 {
+			return ErrTypeMismatch
+		}
+		return nil
+	})
+	if err == nil {
+		t.Fatal("expected error from AddAllWithClb")
+	}
+	if u.Len() != 0 {
+		t.Fatalf("expected 0 items (all-or-nothing), got %d", u.Len())
+	}
+}
+
+func TestUnitfieldList_AddAllWithClb_EmptyInput(t *testing.T) {
+	u := NewUnitfieldList()
+	err := u.AddAllWithClb([]unifielder.Unifielder{}, func(field unifielder.Unifielder) error {
+		t.Error("clb should not be called on empty input")
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if u.Len() != 0 {
+		t.Errorf("expected no-op on empty slice, got Len=%d", u.Len())
+	}
+}
+
+// --- AddStrWithClb test ---
+
+func TestUnitfieldList_AddStrWithClb_Normal(t *testing.T) {
+	u := NewUnitfieldList()
+	err := u.AddStrWithClb("hello", func(field unifielder.Unifielder) error {
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if u.Len() != 1 {
+		t.Fatalf("expected 1 item, got %d", u.Len())
+	}
+	var got string
+	unf := u.Items()[0]
+	if err := unf.(Unifield).MarshalToStr(&got); err != nil {
+		t.Fatalf("MarshalToStr failed: %v", err)
+	}
+	if got != "hello" {
+		t.Errorf("got %q, want %q", got, "hello")
+	}
+}
+
+func TestUnitfieldList_AddStrWithClb_ErrorAborts(t *testing.T) {
+	u := NewUnitfieldList()
+	err := u.AddStrWithClb("skip", func(field unifielder.Unifielder) error {
+		return ErrTypeMismatch
+	})
+	if err == nil {
+		t.Fatal("expected error from AddStrWithClb")
+	}
+	if u.Len() != 0 {
+		t.Errorf("expected 0 items, got %d", u.Len())
+	}
+}
+
+// --- AddIntWithClb test ---
+
+func TestUnitfieldList_AddIntWithClb_Normal(t *testing.T) {
+	u := NewUnitfieldList()
+	err := u.AddIntWithClb(42, func(field unifielder.Unifielder) error {
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if u.Len() != 1 {
+		t.Fatalf("expected 1 item, got %d", u.Len())
+	}
+	var got int
+	if err := u.Items()[0].(Unifield).MarshalToInt(&got); err != nil {
+		t.Fatalf("MarshalToInt failed: %v", err)
+	}
+	if got != 42 {
+		t.Errorf("got %d, want 42", got)
+	}
+}
+
+func TestUnitfieldList_AddIntWithClb_ErrorAborts(t *testing.T) {
+	u := NewUnitfieldList()
+	err := u.AddIntWithClb(99, func(field unifielder.Unifielder) error {
+		return ErrDstNil
+	})
+	if err == nil {
+		t.Fatal("expected error")
+	}
+	if u.Len() != 0 {
+		t.Errorf("expected 0 items, got %d", u.Len())
+	}
+}
+
+// --- AddErrWithClb test ---
+
+func TestUnitfieldList_AddErrWithClb_Normal(t *testing.T) {
+	u := NewUnitfieldList()
+	testErr := fmt.Errorf("test error value")
+	err := u.AddErrWithClb(testErr, func(field unifielder.Unifielder) error {
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if u.Len() != 1 {
+		t.Fatalf("expected 1 item, got %d", u.Len())
+	}
+}
+
+func TestUnitfieldList_AddErrWithClb_ErrorAborts(t *testing.T) {
+	u := NewUnitfieldList()
+	err := u.AddErrWithClb(fmt.Errorf("skip"), func(field unifielder.Unifielder) error {
+		return ErrEmptyUnifield
+	})
+	if err == nil {
+		t.Fatal("expected error")
+	}
+	if u.Len() != 0 {
+		t.Errorf("expected 0 items, got %d", u.Len())
+	}
+}
+
+// --- AddTimeWithClb test ---
+
+func TestUnitfieldList_AddTimeWithClb_Normal(t *testing.T) {
+	u := NewUnitfieldList()
+	now := time.Now()
+	err := u.AddTimeWithClb(now, func(field unifielder.Unifielder) error {
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if u.Len() != 1 {
+		t.Fatalf("expected 1 item, got %d", u.Len())
+	}
+}
+
+func TestUnitfieldList_AddTimeWithClb_ErrorAborts(t *testing.T) {
+	u := NewUnitfieldList()
+	err := u.AddTimeWithClb(time.Now(), func(field unifielder.Unifielder) error {
+		return fmt.Errorf("nope")
+	})
+	if err == nil {
+		t.Fatal("expected error")
+	}
+	if u.Len() != 0 {
+		t.Errorf("expected 0 items, got %d", u.Len())
+	}
+}
+
+// --- Polymorphic merge WithClb ---
+
+func TestUnitfieldList_MergeWithClb_Polymorphic(t *testing.T) {
+	dst := NewUnitfieldList()
+	src := &UnitfieldList{
+		items: []unifielder.Unifielder{
+			String("str"),
+			Int(100),
+			Float64(2.718),
+			Err(nil),
+			Time(time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC)),
+		},
+	}
+
+	var seenString, seenInt, seenFloat bool
+	err := dst.MergeWithClb(src, func(field unifielder.Unifielder) error {
+		switch field.(type) {
+		case Unifield:
+			v := field.(Unifield)
+			if v.type_ == valueString {
+				seenString = true
+			} else if v.type_ == valueInt {
+				seenInt = true
+			} else if v.type_ == valueFloat64 {
+				seenFloat = true
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !seenString || !seenInt || !seenFloat {
+		t.Errorf("expected to see string/int/float types, got str=%v int=%v float=%v", seenString, seenInt, seenFloat)
+	}
+	if dst.Len() != 5 {
+		t.Fatalf("expected 5 items, got %d", dst.Len())
+	}
 }
