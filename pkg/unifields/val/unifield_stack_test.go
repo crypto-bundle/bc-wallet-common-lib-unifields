@@ -511,10 +511,10 @@ func TestPushFieldsWithClb_Polymorphic(t *testing.T) {
 
 	var seenTypes int
 	err := stack.PushFieldsWithClb(fields, func(field unifielder.Unifielder) error {
-		switch field.(type) {
+		switch f := field.(type) {
 		case Unifield:
-			v := field.(Unifield)
-			if v.type_ == valueString || v.type_ == valueInt || v.type_ == valueFloat64 {
+			switch f.type_ {
+			case valueString, valueInt, valueFloat64:
 				seenTypes++
 			}
 		}

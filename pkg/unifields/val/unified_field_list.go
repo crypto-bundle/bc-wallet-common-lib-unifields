@@ -34,7 +34,8 @@ import (
 	unifielder "github.com/crypto-bundle/bc-wallet-common-lib-unifields/pkg/unifields/unifielder"
 )
 
-var nopeCallback = func(field unifielder.Unifielder) error {
+// nopeCallback is a no-op callback used by refactored methods delegating to _WithClb variants.
+var nopeCallback = func(field unifielder.Unifielder) error { //nolint:gochecknoglobals // intentionally global
 	return nil
 }
 

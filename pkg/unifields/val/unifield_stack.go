@@ -94,17 +94,6 @@ func (s *UnifieldStack) PushFields(fields ...unifielder.Unifielder) {
 	}
 }
 
-// pushFieldsNoLock adds fields assuming caller holds s.mu.Lock(). Not safe externally.
-func (s *UnifieldStack) pushFieldsNoLock(fields []unifielder.Unifielder) {
-	if len(fields) == 0 {
-		return
-	}
-
-	for i := range fields {
-		s.items = append(s.items, fields[i].Clone())
-	}
-}
-
 // pushFieldsNoLockWithClb pushes fields with callback.
 // Creates intermediate list first — only appends if all callbacks succeed (all-or-nothing).
 // Caller must hold s.mu.Lock(). Not safe externally.
@@ -118,10 +107,12 @@ func (s *UnifieldStack) pushFieldsNoLockWithClb(fields []unifielder.Unifielder, 
 		if err := clb(fields[i]); err != nil {
 			return err // abort early — nothing appended yet
 		}
+
 		cloned[i] = fields[i].Clone()
 	}
 
 	s.items = append(s.items, cloned...)
+
 	return nil
 }
 

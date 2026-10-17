@@ -28,7 +28,7 @@
 package val
 
 import (
-	"fmt"
+	"errors"
 	"sync"
 	"testing"
 	"time"
@@ -652,7 +652,7 @@ func TestUnitfieldList_AddIntWithClb_ErrorAborts(t *testing.T) {
 
 func TestUnitfieldList_AddErrWithClb_Normal(t *testing.T) {
 	u := NewUnitfieldList()
-	testErr := fmt.Errorf("test error value")
+	testErr := errors.New("test error value")
 	err := u.AddErrWithClb(testErr, func(field unifielder.Unifielder) error {
 		return nil
 	})
@@ -666,7 +666,7 @@ func TestUnitfieldList_AddErrWithClb_Normal(t *testing.T) {
 
 func TestUnitfieldList_AddErrWithClb_ErrorAborts(t *testing.T) {
 	u := NewUnitfieldList()
-	err := u.AddErrWithClb(fmt.Errorf("skip"), func(field unifielder.Unifielder) error {
+	err := u.AddErrWithClb(errors.New("skip"), func(field unifielder.Unifielder) error {
 		return ErrEmptyUnifield
 	})
 	if err == nil {
@@ -696,7 +696,7 @@ func TestUnitfieldList_AddTimeWithClb_Normal(t *testing.T) {
 func TestUnitfieldList_AddTimeWithClb_ErrorAborts(t *testing.T) {
 	u := NewUnitfieldList()
 	err := u.AddTimeWithClb(time.Now(), func(field unifielder.Unifielder) error {
-		return fmt.Errorf("nope")
+		return errors.New("nope")
 	})
 	if err == nil {
 		t.Fatal("expected error")
@@ -722,14 +722,14 @@ func TestUnitfieldList_MergeWithClb_Polymorphic(t *testing.T) {
 
 	var seenString, seenInt, seenFloat bool
 	err := dst.MergeWithClb(src, func(field unifielder.Unifielder) error {
-		switch field.(type) {
+		switch f := field.(type) {
 		case Unifield:
-			v := field.(Unifield)
-			if v.type_ == valueString {
+			switch f.type_ {
+			case valueString:
 				seenString = true
-			} else if v.type_ == valueInt {
+			case valueInt:
 				seenInt = true
-			} else if v.type_ == valueFloat64 {
+			case valueFloat64:
 				seenFloat = true
 			}
 		}
