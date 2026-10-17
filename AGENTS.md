@@ -88,6 +88,10 @@ Each exported method delegates to a private `*NoLock` variant that assumes the c
 | `Len` | `mu.RLock()` / `defer mu.RUnlock()` | `lenNoLock` |
 | `Items` | `mu.RLock()` / `defer mu.RUnlock()` | `itemsNoLock` |
 | `Merge(*UnitfieldList)` | `mu.Lock()` on `this`, `mu.RLock()` on `source` | `mergeNoLock` |
+| `MergeWithClb(*UnitfieldList, func(field Unifielder) error) error` | `mu.Lock()` on `this`, `mu.RLock()` on `source` | `mergeWithClbNoLock([]Unifielder, clb)` |
+| `AddAllWithClb([]Unifielder, func(field Unifielder) error) error` | `mu.Lock()` / `defer mu.Unlock()` | `addAllWithClbNoLock([]Unifielder, clb)` |
+| `AddStr`…`AddTime` (typed) | `mu.Lock()` / `defer mu.Unlock()` | `addStrNoLock`…`addTimeNoLock` |
+| `AddStrWithClb`…`AddTimeWithClb` (typed) | `mu.Lock()` / `defer mu.Unlock()` | `addStrWithClbNoLock`…`addTimeWithClbNoLock` |
 
 #### Public/private locking matrix
 
