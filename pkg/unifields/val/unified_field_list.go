@@ -34,6 +34,10 @@ import (
 	unifielder "github.com/crypto-bundle/bc-wallet-common-lib-unifields/pkg/unifields/unifielder"
 )
 
+var nopeCallback = func(field unifielder.Unifielder) error {
+	return nil
+}
+
 // UnitfieldList is an immutable collection supporting both val.Unifield and ptr.UnifieldPtr
 // via the shared [Unifielder] interface. External users cannot mutate internal state — all Add
 // operations store clones, ensuring that modifying a returned Unifielder does not affect
@@ -64,17 +68,37 @@ func (u *UnitfieldList) AddAll(flds []unifielder.Unifielder) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 
+	if err := u.addAllWithClbNoLock(flds, nopeCallback); err != nil {
+		panic("internal error: addAllWithClb returned unexpected error: " + err.Error())
+	}
+}
+
+// addAllWithClbNoLock appends clones of flds, calling clb on each before cloning.
+// Caller must hold u.mu.Lock(). Not safe externally.
+func (u *UnitfieldList) addAllWithClbNoLock(flds []unifielder.Unifielder, clb func(field unifielder.Unifielder) error) error {
 	if len(flds) == 0 {
-		return
+		return nil
 	}
 
-	cloned := make([]unifielder.Unifielder, len(flds))
 	for i := range flds {
-		c := flds[i].Clone()
-		cloned[i] = c
+		if err := clb(flds[i]); err != nil {
+			return err // abort early — nothing appended yet
+		}
+		u.items = append(u.items, flds[i].Clone())
 	}
 
-	u.items = append(u.items, cloned...)
+	return nil
+}
+
+// AddAllWithClb appends clones of flds, calling clb on each before cloning.
+// If clb returns non-nil, stops processing and returns the error immediately — no items are appended.
+// If flds is empty or nil, this is a no-op.
+// Thread-safe: acquires exclusive lock on u.
+func (u *UnitfieldList) AddAllWithClb(flds []unifielder.Unifielder, clb func(field unifielder.Unifielder) error) error {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+
+	return u.addAllWithClbNoLock(flds, clb)
 }
 
 // Merge appends clones of all items from source into this list.
@@ -90,16 +114,39 @@ func (u *UnitfieldList) Merge(source *UnitfieldList) {
 		source.mu.RLock()
 		defer source.mu.RUnlock()
 
-		u.mergeNoLock(source)
+		if err := u.mergeWithClbNoLock(source.items, nopeCallback); err != nil {
+			panic("internal error: mergeWithClb returned unexpected error: " + err.Error())
+		}
 	}
 }
 
-// mergeNoLock appends clones of all items from source into this list.
-// Caller must hold mu.Lock on u and mu.RLock on source.
-func (u *UnitfieldList) mergeNoLock(source *UnitfieldList) {
-	for _, item := range source.items {
+// mergeWithClbNoLock appends clones of items, calling clb on each before cloning.
+// Caller must hold u.mu.Lock() and source.mu.RLock(). Not safe externally.
+func (u *UnitfieldList) mergeWithClbNoLock(items []unifielder.Unifielder, clb func(field unifielder.Unifielder) error) error {
+	for _, item := range items {
+		if err := clb(item); err != nil {
+			return err
+		}
 		u.items = append(u.items, item.Clone())
 	}
+	return nil
+}
+
+// MergeWithClb appends clones from source, calling clb(item) on each before cloning.
+// If clb returns non-nil, stops processing and returns the error immediately — no items are appended.
+// Thread-safe: acquires exclusive lock on u and shared lock on source.
+func (u *UnitfieldList) MergeWithClb(source *UnitfieldList, clb func(field unifielder.Unifielder) error) error {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+
+	if source == nil {
+		return nil
+	}
+
+	source.mu.RLock()
+	defer source.mu.RUnlock()
+
+	return u.mergeWithClbNoLock(source.items, clb)
 }
 
 // GetAfter returns a read-only copy of items starting at the given index (inclusive).
@@ -226,12 +273,38 @@ func (u *UnitfieldList) AddStr(value string) {
 	u.items = append(u.items, String(value))
 }
 
+// AddStrWithClb adds a string-typed Unifield after calling clb on it.
+func (u *UnitfieldList) AddStrWithClb(value string, clb func(field unifielder.Unifielder) error) error {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+
+	field := String(value)
+	if err := clb(field); err != nil {
+		return err
+	}
+	u.items = append(u.items, field)
+	return nil
+}
+
 // AddInt adds an int-typed Unifield to the list.
 func (u *UnitfieldList) AddInt(value int) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 
 	u.items = append(u.items, Int(value))
+}
+
+// AddIntWithClb adds an int-typed Unifield after calling clb on it.
+func (u *UnitfieldList) AddIntWithClb(value int, clb func(field unifielder.Unifielder) error) error {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+
+	field := Int(value)
+	if err := clb(field); err != nil {
+		return err
+	}
+	u.items = append(u.items, field)
+	return nil
 }
 
 // AddInt8 adds an int8-typed Unifield to the list.
@@ -242,12 +315,38 @@ func (u *UnitfieldList) AddInt8(value int8) {
 	u.items = append(u.items, Int8(value))
 }
 
+// AddInt8WithClb adds an int8-typed Unifield after calling clb on it.
+func (u *UnitfieldList) AddInt8WithClb(value int8, clb func(field unifielder.Unifielder) error) error {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+
+	field := Int8(value)
+	if err := clb(field); err != nil {
+		return err
+	}
+	u.items = append(u.items, field)
+	return nil
+}
+
 // AddInt16 adds an int16-typed Unifield to the list.
 func (u *UnitfieldList) AddInt16(value int16) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 
 	u.items = append(u.items, Int16(value))
+}
+
+// AddInt16WithClb adds an int16-typed Unifield after calling clb on it.
+func (u *UnitfieldList) AddInt16WithClb(value int16, clb func(field unifielder.Unifielder) error) error {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+
+	field := Int16(value)
+	if err := clb(field); err != nil {
+		return err
+	}
+	u.items = append(u.items, field)
+	return nil
 }
 
 // AddInt32 adds an int32-typed Unifield to the list.
@@ -258,12 +357,38 @@ func (u *UnitfieldList) AddInt32(value int32) {
 	u.items = append(u.items, Int32(value))
 }
 
+// AddInt32WithClb adds an int32-typed Unifield after calling clb on it.
+func (u *UnitfieldList) AddInt32WithClb(value int32, clb func(field unifielder.Unifielder) error) error {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+
+	field := Int32(value)
+	if err := clb(field); err != nil {
+		return err
+	}
+	u.items = append(u.items, field)
+	return nil
+}
+
 // AddInt64 adds an int64-typed Unifield to the list.
 func (u *UnitfieldList) AddInt64(value int64) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 
 	u.items = append(u.items, Int64(value))
+}
+
+// AddInt64WithClb adds an int64-typed Unifield after calling clb on it.
+func (u *UnitfieldList) AddInt64WithClb(value int64, clb func(field unifielder.Unifielder) error) error {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+
+	field := Int64(value)
+	if err := clb(field); err != nil {
+		return err
+	}
+	u.items = append(u.items, field)
+	return nil
 }
 
 // AddUint adds a uint-typed Unifield to the list.
@@ -274,12 +399,38 @@ func (u *UnitfieldList) AddUint(value uint) {
 	u.items = append(u.items, Uint(value))
 }
 
+// AddUintWithClb adds a uint-typed Unifield after calling clb on it.
+func (u *UnitfieldList) AddUintWithClb(value uint, clb func(field unifielder.Unifielder) error) error {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+
+	field := Uint(value)
+	if err := clb(field); err != nil {
+		return err
+	}
+	u.items = append(u.items, field)
+	return nil
+}
+
 // AddUint8 adds a uint8-typed Unifield to the list.
 func (u *UnitfieldList) AddUint8(value uint8) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 
 	u.items = append(u.items, Uint8(value))
+}
+
+// AddUint8WithClb adds a uint8-typed Unifield after calling clb on it.
+func (u *UnitfieldList) AddUint8WithClb(value uint8, clb func(field unifielder.Unifielder) error) error {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+
+	field := Uint8(value)
+	if err := clb(field); err != nil {
+		return err
+	}
+	u.items = append(u.items, field)
+	return nil
 }
 
 // AddUint16 adds a uint16-typed Unifield to the list.
@@ -290,12 +441,38 @@ func (u *UnitfieldList) AddUint16(value uint16) {
 	u.items = append(u.items, Uint16(value))
 }
 
+// AddUint16WithClb adds a uint16-typed Unifield after calling clb on it.
+func (u *UnitfieldList) AddUint16WithClb(value uint16, clb func(field unifielder.Unifielder) error) error {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+
+	field := Uint16(value)
+	if err := clb(field); err != nil {
+		return err
+	}
+	u.items = append(u.items, field)
+	return nil
+}
+
 // AddUint32 adds a uint32-typed Unifield to the list.
 func (u *UnitfieldList) AddUint32(value uint32) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 
 	u.items = append(u.items, Uint32(value))
+}
+
+// AddUint32WithClb adds a uint32-typed Unifield after calling clb on it.
+func (u *UnitfieldList) AddUint32WithClb(value uint32, clb func(field unifielder.Unifielder) error) error {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+
+	field := Uint32(value)
+	if err := clb(field); err != nil {
+		return err
+	}
+	u.items = append(u.items, field)
+	return nil
 }
 
 // AddUint64 adds a uint64-typed Unifield to the list.
@@ -306,12 +483,38 @@ func (u *UnitfieldList) AddUint64(value uint64) {
 	u.items = append(u.items, Uint64(value))
 }
 
+// AddUint64WithClb adds a uint64-typed Unifield after calling clb on it.
+func (u *UnitfieldList) AddUint64WithClb(value uint64, clb func(field unifielder.Unifielder) error) error {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+
+	field := Uint64(value)
+	if err := clb(field); err != nil {
+		return err
+	}
+	u.items = append(u.items, field)
+	return nil
+}
+
 // AddFloat32 adds a float32-typed Unifield to the list.
 func (u *UnitfieldList) AddFloat32(value float32) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 
 	u.items = append(u.items, Float32(value))
+}
+
+// AddFloat32WithClb adds a float32-typed Unifield after calling clb on it.
+func (u *UnitfieldList) AddFloat32WithClb(value float32, clb func(field unifielder.Unifielder) error) error {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+
+	field := Float32(value)
+	if err := clb(field); err != nil {
+		return err
+	}
+	u.items = append(u.items, field)
+	return nil
 }
 
 // AddFloat64 adds a float64-typed Unifield to the list.
@@ -322,6 +525,19 @@ func (u *UnitfieldList) AddFloat64(value float64) {
 	u.items = append(u.items, Float64(value))
 }
 
+// AddFloat64WithClb adds a float64-typed Unifield after calling clb on it.
+func (u *UnitfieldList) AddFloat64WithClb(value float64, clb func(field unifielder.Unifielder) error) error {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+
+	field := Float64(value)
+	if err := clb(field); err != nil {
+		return err
+	}
+	u.items = append(u.items, field)
+	return nil
+}
+
 // AddErr adds an error-typed Unifield to the list.
 func (u *UnitfieldList) AddErr(value error) {
 	u.mu.Lock()
@@ -330,10 +546,36 @@ func (u *UnitfieldList) AddErr(value error) {
 	u.items = append(u.items, Err(value))
 }
 
+// AddErrWithClb adds an error-typed Unifield after calling clb on it.
+func (u *UnitfieldList) AddErrWithClb(value error, clb func(field unifielder.Unifielder) error) error {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+
+	field := Err(value)
+	if err := clb(field); err != nil {
+		return err
+	}
+	u.items = append(u.items, field)
+	return nil
+}
+
 // AddTime adds a time.Time-typed Unifield to the list.
 func (u *UnitfieldList) AddTime(value time.Time) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 
 	u.items = append(u.items, Time(value))
+}
+
+// AddTimeWithClb adds a time.Time-typed Unifield after calling clb on it.
+func (u *UnitfieldList) AddTimeWithClb(value time.Time, clb func(field unifielder.Unifielder) error) error {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+
+	field := Time(value)
+	if err := clb(field); err != nil {
+		return err
+	}
+	u.items = append(u.items, field)
+	return nil
 }

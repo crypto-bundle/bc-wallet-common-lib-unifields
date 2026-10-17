@@ -89,7 +89,9 @@ func (s *UnifieldStack) PushFields(fields ...unifielder.Unifielder) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	s.pushFieldsNoLock(fields)
+	if err := s.pushFieldsNoLockWithClb(fields, nopeCallback); err != nil {
+		panic("internal error: pushFieldsNoLockWithClb returned unexpected error: " + err.Error())
+	}
 }
 
 // pushFieldsNoLock adds fields assuming caller holds s.mu.Lock(). Not safe externally.
@@ -101,6 +103,37 @@ func (s *UnifieldStack) pushFieldsNoLock(fields []unifielder.Unifielder) {
 	for i := range fields {
 		s.items = append(s.items, fields[i].Clone())
 	}
+}
+
+// pushFieldsNoLockWithClb pushes fields with callback.
+// Creates intermediate list first — only appends if all callbacks succeed (all-or-nothing).
+// Caller must hold s.mu.Lock(). Not safe externally.
+func (s *UnifieldStack) pushFieldsNoLockWithClb(fields []unifielder.Unifielder, clb func(field unifielder.Unifielder) error) error {
+	if len(fields) == 0 {
+		return nil
+	}
+
+	cloned := make([]unifielder.Unifielder, len(fields))
+	for i := range fields {
+		if err := clb(fields[i]); err != nil {
+			return err // abort early — nothing appended yet
+		}
+		cloned[i] = fields[i].Clone()
+	}
+
+	s.items = append(s.items, cloned...)
+	return nil
+}
+
+// PushFieldsWithClb adds multiple Unifielders onto the top of the stack, calling clb(field) on each before cloning.
+// If clb returns non-nil, stops processing and returns the error immediately — no items are pushed.
+// If fields is nil or empty, this is a no-op.
+// Thread-safe: acquires exclusive lock.
+func (s *UnifieldStack) PushFieldsWithClb(fields []unifielder.Unifielder, clb func(field unifielder.Unifielder) error) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	return s.pushFieldsNoLockWithClb(fields, clb)
 }
 
 // Pop removes and returns the top element from the stack.
