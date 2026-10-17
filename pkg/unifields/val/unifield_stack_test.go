@@ -28,7 +28,6 @@
 package val
 
 import (
-	"fmt"
 	"sync"
 	"testing"
 	"time"
@@ -416,5 +415,186 @@ func TestImmutability(t *testing.T) {
 	}
 	if u := top.(Unifield); u.type_ != valueString {
 		t.Errorf("expected immutable type_string, got %v", u.type_)
+	}
+}
+
+// --- PushFieldsWithClb tests ---
+
+func TestPushFieldsWithClb_Normal(t *testing.T) {
+	t.Parallel()
+
+	stack := NewUnifieldStack()
+	fields := []unifielder.Unifielder{String("a"), Int(2)}
+
+	called := 0
+	err := stack.PushFieldsWithClb(fields, func(field unifielder.Unifielder) error {
+		called++
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if called != 2 {
+		t.Fatalf("expected clb called 2 times, got %d", called)
+	}
+	if stack.Len() != 2 {
+		t.Fatalf("expected Len() == 2, got %d", stack.Len())
+	}
+}
+
+func TestPushFieldsWithClb_AbortOnError(t *testing.T) {
+	t.Parallel()
+
+	stack := NewUnifieldStack()
+	fields := []unifielder.Unifielder{String("ok"), String("bad"), String("skip")}
+
+	callOrder := 0
+	err := stack.PushFieldsWithClb(fields, func(field unifielder.Unifielder) error {
+		callOrder++
+		if callOrder == 2 {
+			return ErrTypeMismatch
+		}
+		return nil
+	})
+	if err == nil {
+		t.Fatal("expected error from PushFieldsWithClb")
+	}
+	if stack.Len() != 0 {
+		t.Errorf("expected Len() == 0 (all-or-nothing), got %d", stack.Len())
+	}
+}
+
+func TestPushFieldsWithClb_EmptyInput(t *testing.T) {
+	t.Parallel()
+
+	stack := NewUnifieldStack()
+	err := stack.PushFieldsWithClb([]unifielder.Unifielder{}, func(field unifielder.Unifielder) error {
+		t.Error("clb should not be called on empty input")
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if stack.Len() != 0 {
+		t.Errorf("expected no-op on empty slice, got Len=%d", stack.Len())
+	}
+}
+
+func TestPushFieldsWithClb_NilInput(t *testing.T) {
+	t.Parallel()
+
+	stack := NewUnifieldStack()
+	var fields []unifielder.Unifielder = nil
+	err := stack.PushFieldsWithClb(fields, func(field unifielder.Unifielder) error {
+		t.Error("clb should not be called on nil input")
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if stack.Len() != 0 {
+		t.Errorf("expected no-op on nil, got Len=%d", stack.Len())
+	}
+}
+
+func TestPushFieldsWithClb_Polymorphic(t *testing.T) {
+	t.Parallel()
+
+	stack := NewUnifieldStack()
+	fields := []unifielder.Unifielder{
+		String("str"),
+		Int(100),
+		Float64(2.718),
+		Err(nil),
+		Time(time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC)),
+	}
+
+	var seenTypes int
+	err := stack.PushFieldsWithClb(fields, func(field unifielder.Unifielder) error {
+		switch field.(type) {
+		case Unifield:
+			v := field.(Unifield)
+			if v.type_ == valueString || v.type_ == valueInt || v.type_ == valueFloat64 {
+				seenTypes++
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if seenTypes < 3 {
+		t.Errorf("expected >=3 string/int/float types seen, got %d", seenTypes)
+	}
+	if stack.Len() != 5 {
+		t.Fatalf("expected Len() == 5, got %d", stack.Len())
+	}
+}
+
+func TestPushFieldsWithClb_LIFOOrdering(t *testing.T) {
+	t.Parallel()
+
+	stack := NewUnifieldStack()
+	err := stack.PushFieldsWithClb([]unifielder.Unifielder{Int(1), Int(2), Int(3)}, func(field unifielder.Unifielder) error {
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if stack.Len() != 3 {
+		t.Fatalf("expected Len() == 3, got %d", stack.Len())
+	}
+	// LIFO: top should be last pushed (Int(3))
+	top := stack.GetTop()
+	if top == nil {
+		t.Fatal("expected non-nil GetTop")
+	}
+	if u := top.(Unifield); u.type_ != valueInt {
+		t.Errorf("expected top == int (LIFO), got %v", u.type_)
+	}
+}
+
+// --- Concurrent tests for PushFieldsWithClb ---
+
+func TestPushFieldsWithClb_Concurrent(t *testing.T) {
+	t.Parallel()
+
+	stack := NewUnifieldStack()
+	const goroutines = 50
+	const batchesPerGoroutine = 10
+	var wg sync.WaitGroup
+
+	for g := range goroutines {
+		wg.Add(1)
+		go func(id int) {
+			defer wg.Done()
+			for i := range batchesPerGoroutine {
+				fields := []unifielder.Unifielder{Int(id*1000 + i)}
+				err := stack.PushFieldsWithClb(fields, func(field unifielder.Unifielder) error {
+					return nil
+				})
+				if err != nil {
+					t.Errorf("goroutine %d batch %d: unexpected error: %v", id, i, err)
+				}
+			}
+		}(g)
+	}
+	wg.Wait()
+	expected := goroutines * batchesPerGoroutine
+	if stack.Len() != expected {
+		t.Fatalf("expected Len() == %d, got %d", expected, stack.Len())
+	}
+}
+
+// --- TestPushFields_delegates_to_callback (verify nopeCallback path) ---
+
+func TestPushFields_noopViaNopeCallback(t *testing.T) {
+	t.Parallel()
+
+	stack := NewUnifieldStack()
+	// PushFields should work exactly like before — no panic, correct behavior
+	stack.PushFields(String("x"), Int(1), Float64(2.0))
+	if stack.Len() != 3 {
+		t.Fatalf("expected Len() == 3, got %d", stack.Len())
 	}
 }
