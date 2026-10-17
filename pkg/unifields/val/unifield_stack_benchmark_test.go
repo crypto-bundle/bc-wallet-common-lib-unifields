@@ -141,3 +141,60 @@ func BenchmarkPopN_Large(b *testing.B) {
 		_ = s.PopN(500)
 	}
 }
+
+// --- Callback-related benchmarks ---
+
+func BenchmarkPushFields_Normal(b *testing.B) {
+	b.ReportAllocs()
+	fields := []unifielder.Unifielder{
+		String("1"), Int(2), Float64(3.0), Uint(4), String("5"),
+	}
+	for range b.N {
+		s := NewUnifieldStack()
+		s.PushFields(fields...)
+		_ = s.Len()
+	}
+}
+
+func BenchmarkPushFieldsWithClb_nopeCallback(b *testing.B) {
+	b.ReportAllocs()
+	fields := []unifielder.Unifielder{
+		String("1"), Int(2), Float64(3.0), Uint(4), String("5"),
+	}
+	for range b.N {
+		s := NewUnifieldStack()
+		if err := s.PushFieldsWithClb(fields, nopeCallback); err != nil {
+			b.Fatal(err)
+		}
+		_ = s.Len()
+	}
+}
+
+func BenchmarkPushFieldsWithClb_Functional(b *testing.B) {
+	b.ReportAllocs()
+	fields := []unifielder.Unifielder{
+		String("1"), Int(2), Float64(3.0), Uint(4), String("5"),
+	}
+	for range b.N {
+		s := NewUnifieldStack()
+		if err := s.PushFieldsWithClb(fields, func(field unifielder.Unifielder) error { return nil }); err != nil {
+			b.Fatal(err)
+		}
+		_ = s.Len()
+	}
+}
+
+func BenchmarkPushFieldsWithClb_BigSlice(b *testing.B) {
+	b.ReportAllocs()
+	fields := make([]unifielder.Unifielder, 1000)
+	for i := range fields {
+		fields[i] = Int(i)
+	}
+	for range b.N {
+		s := NewUnifieldStack()
+		if err := s.PushFieldsWithClb(fields, nopeCallback); err != nil {
+			b.Fatal(err)
+		}
+		_ = s.Len()
+	}
+}
