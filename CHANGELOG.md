@@ -1,5 +1,13 @@
 # Change Log
 
+## [v0.0.11] — 2026-10-17
+
+### Added
+- Callback functions for list and stack operations: `MergeWithClb`, `AddAllWithClb`, `PushFieldsWithClb` — call your function on each item before it's added, abort early if needed
+- Typed adder variants with callbacks (`AddStrWithClb`, `AddIntWithClb`, etc.) — 17 new methods matching every supported type
+- New unit tests covering callback success, early abort, empty inputs, and concurrent access
+- Benchmark comparisons showing callback overhead is negligible when using the built-in no-op callback
+
 ## [v0.0.10] — 2026-10-12
 
 ### Improved

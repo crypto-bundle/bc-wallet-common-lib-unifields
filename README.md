@@ -114,7 +114,9 @@ Available methods:
 - `NewUnitfieldList()` — creates an empty collection
 - `Add(fld Unifielder)` — adds a cloned Unifielder
 - `AddAll(flds []Unifielder)` — bulk adds cloned Unifielders
+- `AddAllWithClb(flds []Unifielder, clb func(field Unifielder) error) error` — bulk add with per-item callback
 - `Merge(source *UnitfieldList)` — appends all items from source list (each element is cloned); **source must not be the same as receiver** (deadlock due to non-reentrant mutex)
+- `MergeWithClb(source *UnitfieldList, clb func(field Unifielder) error) error` — merge with per-item callback
 - `GetAfter(index uint) []Unifielder` — returns copy of items starting from index N (inclusive)
 - `RemoveAfter(index uint)` — keeps element at index, drops everything after it
 - `RemoveBefore(index uint)` — keeps element at index, drops everything before it
@@ -122,6 +124,7 @@ Available methods:
 - `Len()` — returns item count
 - `Items()` — returns read-only copy of stored items
 - `AddStr`, `AddInt`, `AddInt8`…`AddInt64`, `AddUint`…`AddUint64`, `AddFloat32`, `AddFloat64`, `AddErr`, `AddTime` — typed adders
+- `AddStrWithClb`, `AddIntWithClb`…`AddTimeWithClb` — typed adders with per-item callback
 
 ### Collection — UnifieldStack (LIFO)
 
@@ -163,6 +166,7 @@ Available methods:
 - `NewUnifieldStack()` — creates an empty stack
 - `Push(fld unifolderv2.Unifielder)` — pushes one element onto the stack (accepts val/ptr)
 - `PushFields(fields ...unifolderv2.Unifielder)` — pushes multiple elements (cloned)
+- `PushFieldsWithClb(fields []Unifielder, clb func(field Unifielder) error) error` — push fields with per-item callback
 - `Pop() unifolderv2.Unifielder` — pops and returns a clone of the top element; original is returned to an internal pool; `nil` if empty
 - `PopField() unifolderv2.Unifielder` — alias for Pop()
 - `PopN(count int) []unifolderv2.Unifielder` — pops up to `count` elements as clones; originals are returned to the pool; `nil` if empty or `count <= 0`
