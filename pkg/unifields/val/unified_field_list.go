@@ -78,8 +78,11 @@ func (u *UnitfieldList) addNoLockWithClb(fld unifielder.Unifielder, clb func(fie
 	if err := clb(fld); err != nil {
 		return err
 	}
+
 	c := fld.Clone()
+
 	u.items = append(u.items, c)
+
 	return nil
 }
 
@@ -98,10 +101,12 @@ func (u *UnitfieldList) addAllWithClbNoLock(flds []unifielder.Unifielder, clb fu
 		if err := clb(flds[i]); err != nil {
 			return err
 		}
+
 		cloned[i] = flds[i].Clone()
 	}
 
 	u.items = append(u.items, cloned...)
+
 	return nil
 }
 
@@ -116,10 +121,12 @@ func (u *UnitfieldList) mergeWithClbNoLock(items []unifielder.Unifielder, clb fu
 		if err := clb(items[i]); err != nil {
 			return err
 		}
+
 		cloned[i] = items[i].Clone()
 	}
 
 	u.items = append(u.items, cloned...)
+
 	return nil
 }
 
@@ -132,12 +139,14 @@ func (u *UnitfieldList) mergeWithClbNoLock(items []unifielder.Unifielder, clb fu
 func (u *UnitfieldList) AddStr(value string) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
+
 	_ = u.addNoLockWithClb(String(value), nopeCallback)
 }
 
 func (u *UnitfieldList) AddStrWithClb(value string, clb func(field unifielder.Unifielder) error) error {
 	u.mu.Lock()
 	defer u.mu.Unlock()
+
 	return u.addNoLockWithClb(String(value), clb)
 }
 
@@ -146,12 +155,14 @@ func (u *UnitfieldList) AddStrWithClb(value string, clb func(field unifielder.Un
 func (u *UnitfieldList) AddInt(value int) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
+
 	_ = u.addNoLockWithClb(Int(value), nopeCallback)
 }
 
 func (u *UnitfieldList) AddIntWithClb(value int, clb func(field unifielder.Unifielder) error) error {
 	u.mu.Lock()
 	defer u.mu.Unlock()
+
 	return u.addNoLockWithClb(Int(value), clb)
 }
 
@@ -160,12 +171,14 @@ func (u *UnitfieldList) AddIntWithClb(value int, clb func(field unifielder.Unifi
 func (u *UnitfieldList) AddInt8(value int8) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
+
 	_ = u.addNoLockWithClb(Int8(value), nopeCallback)
 }
 
 func (u *UnitfieldList) AddInt8WithClb(value int8, clb func(field unifielder.Unifielder) error) error {
 	u.mu.Lock()
 	defer u.mu.Unlock()
+
 	return u.addNoLockWithClb(Int8(value), clb)
 }
 
@@ -174,12 +187,14 @@ func (u *UnitfieldList) AddInt8WithClb(value int8, clb func(field unifielder.Uni
 func (u *UnitfieldList) AddInt16(value int16) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
+
 	_ = u.addNoLockWithClb(Int16(value), nopeCallback)
 }
 
 func (u *UnitfieldList) AddInt16WithClb(value int16, clb func(field unifielder.Unifielder) error) error {
 	u.mu.Lock()
 	defer u.mu.Unlock()
+
 	return u.addNoLockWithClb(Int16(value), clb)
 }
 
@@ -188,12 +203,14 @@ func (u *UnitfieldList) AddInt16WithClb(value int16, clb func(field unifielder.U
 func (u *UnitfieldList) AddInt32(value int32) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
+
 	_ = u.addNoLockWithClb(Int32(value), nopeCallback)
 }
 
 func (u *UnitfieldList) AddInt32WithClb(value int32, clb func(field unifielder.Unifielder) error) error {
 	u.mu.Lock()
 	defer u.mu.Unlock()
+
 	return u.addNoLockWithClb(Int32(value), clb)
 }
 
@@ -202,12 +219,14 @@ func (u *UnitfieldList) AddInt32WithClb(value int32, clb func(field unifielder.U
 func (u *UnitfieldList) AddInt64(value int64) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
+
 	_ = u.addNoLockWithClb(Int64(value), nopeCallback)
 }
 
 func (u *UnitfieldList) AddInt64WithClb(value int64, clb func(field unifielder.Unifielder) error) error {
 	u.mu.Lock()
 	defer u.mu.Unlock()
+
 	return u.addNoLockWithClb(Int64(value), clb)
 }
 
@@ -216,12 +235,14 @@ func (u *UnitfieldList) AddInt64WithClb(value int64, clb func(field unifielder.U
 func (u *UnitfieldList) AddUint(value uint) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
+
 	_ = u.addNoLockWithClb(Uint(value), nopeCallback)
 }
 
 func (u *UnitfieldList) AddUintWithClb(value uint, clb func(field unifielder.Unifielder) error) error {
 	u.mu.Lock()
 	defer u.mu.Unlock()
+
 	return u.addNoLockWithClb(Uint(value), clb)
 }
 
@@ -230,12 +251,14 @@ func (u *UnitfieldList) AddUintWithClb(value uint, clb func(field unifielder.Uni
 func (u *UnitfieldList) AddUint8(value uint8) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
+
 	_ = u.addNoLockWithClb(Uint8(value), nopeCallback)
 }
 
 func (u *UnitfieldList) AddUint8WithClb(value uint8, clb func(field unifielder.Unifielder) error) error {
 	u.mu.Lock()
 	defer u.mu.Unlock()
+
 	return u.addNoLockWithClb(Uint8(value), clb)
 }
 
@@ -244,12 +267,14 @@ func (u *UnitfieldList) AddUint8WithClb(value uint8, clb func(field unifielder.U
 func (u *UnitfieldList) AddUint16(value uint16) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
+
 	_ = u.addNoLockWithClb(Uint16(value), nopeCallback)
 }
 
 func (u *UnitfieldList) AddUint16WithClb(value uint16, clb func(field unifielder.Unifielder) error) error {
 	u.mu.Lock()
 	defer u.mu.Unlock()
+
 	return u.addNoLockWithClb(Uint16(value), clb)
 }
 
@@ -258,12 +283,14 @@ func (u *UnitfieldList) AddUint16WithClb(value uint16, clb func(field unifielder
 func (u *UnitfieldList) AddUint32(value uint32) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
+
 	_ = u.addNoLockWithClb(Uint32(value), nopeCallback)
 }
 
 func (u *UnitfieldList) AddUint32WithClb(value uint32, clb func(field unifielder.Unifielder) error) error {
 	u.mu.Lock()
 	defer u.mu.Unlock()
+
 	return u.addNoLockWithClb(Uint32(value), clb)
 }
 
@@ -272,12 +299,14 @@ func (u *UnitfieldList) AddUint32WithClb(value uint32, clb func(field unifielder
 func (u *UnitfieldList) AddUint64(value uint64) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
+
 	_ = u.addNoLockWithClb(Uint64(value), nopeCallback)
 }
 
 func (u *UnitfieldList) AddUint64WithClb(value uint64, clb func(field unifielder.Unifielder) error) error {
 	u.mu.Lock()
 	defer u.mu.Unlock()
+
 	return u.addNoLockWithClb(Uint64(value), clb)
 }
 
@@ -286,12 +315,14 @@ func (u *UnitfieldList) AddUint64WithClb(value uint64, clb func(field unifielder
 func (u *UnitfieldList) AddFloat32(value float32) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
+
 	_ = u.addNoLockWithClb(Float32(value), nopeCallback)
 }
 
 func (u *UnitfieldList) AddFloat32WithClb(value float32, clb func(field unifielder.Unifielder) error) error {
 	u.mu.Lock()
 	defer u.mu.Unlock()
+
 	return u.addNoLockWithClb(Float32(value), clb)
 }
 
@@ -300,12 +331,14 @@ func (u *UnitfieldList) AddFloat32WithClb(value float32, clb func(field unifield
 func (u *UnitfieldList) AddFloat64(value float64) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
+
 	_ = u.addNoLockWithClb(Float64(value), nopeCallback)
 }
 
 func (u *UnitfieldList) AddFloat64WithClb(value float64, clb func(field unifielder.Unifielder) error) error {
 	u.mu.Lock()
 	defer u.mu.Unlock()
+
 	return u.addNoLockWithClb(Float64(value), clb)
 }
 
@@ -314,12 +347,14 @@ func (u *UnitfieldList) AddFloat64WithClb(value float64, clb func(field unifield
 func (u *UnitfieldList) AddErr(value error) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
+
 	_ = u.addNoLockWithClb(Err(value), nopeCallback)
 }
 
 func (u *UnitfieldList) AddErrWithClb(value error, clb func(field unifielder.Unifielder) error) error {
 	u.mu.Lock()
 	defer u.mu.Unlock()
+
 	return u.addNoLockWithClb(Err(value), clb)
 }
 
@@ -328,12 +363,14 @@ func (u *UnitfieldList) AddErrWithClb(value error, clb func(field unifielder.Uni
 func (u *UnitfieldList) AddTime(value time.Time) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
+
 	_ = u.addNoLockWithClb(Time(value), nopeCallback)
 }
 
 func (u *UnitfieldList) AddTimeWithClb(value time.Time, clb func(field unifielder.Unifielder) error) error {
 	u.mu.Lock()
 	defer u.mu.Unlock()
+
 	return u.addNoLockWithClb(Time(value), clb)
 }
 
@@ -357,6 +394,7 @@ func (u *UnitfieldList) AddAll(flds []unifielder.Unifielder) {
 func (u *UnitfieldList) AddAllWithClb(flds []unifielder.Unifielder, clb func(field unifielder.Unifielder) error) error {
 	u.mu.Lock()
 	defer u.mu.Unlock()
+
 	return u.addAllWithClbNoLock(flds, clb)
 }
 
@@ -397,6 +435,7 @@ func (u *UnitfieldList) GetAfter(index uint) []unifielder.Unifielder {
 	defer u.mu.RUnlock()
 
 	n := len(u.items)
+
 	idx := int(index)
 	if idx < 0 || idx >= n {
 		return nil
@@ -417,6 +456,7 @@ func (u *UnitfieldList) RemoveAfter(index uint) {
 
 func (u *UnitfieldList) removeAfterNoLock(index int) {
 	n := len(u.items)
+
 	idx := index
 	if idx < 0 || idx >= n {
 		return
@@ -438,6 +478,7 @@ func (u *UnitfieldList) RemoveBefore(index uint) {
 
 func (u *UnitfieldList) removeBeforeNoLock(index int) {
 	n := len(u.items)
+
 	idx := index
 	if idx <= 0 || idx >= n {
 		return

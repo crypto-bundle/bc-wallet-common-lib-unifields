@@ -61,55 +61,38 @@ const (
 func typeName(t valueType) string {
 	switch t {
 	case valueEmpty:
-
 		return "empty"
 	case valueString:
-
 		return "str"
 	case valueInt:
-
 		return "int"
 	case valueInt8:
-
 		return "int8"
 	case valueInt16:
-
 		return "int16"
 	case valueInt32:
-
 		return "int32"
 	case valueInt64:
-
 		return "int64"
 	case valueUint:
-
 		return "uint"
 	case valueUint8:
-
 		return "uint8"
 	case valueUint16:
-
 		return "uint16"
 	case valueUint32:
-
 		return "uint32"
 	case valueUint64:
-
 		return "uint64"
 	case valueFloat32:
-
 		return "float32"
 	case valueFloat64:
-
 		return "float64"
 	case valueError:
-
 		return "error"
 	case valueTime:
-
 		return "time.Time"
 	default:
-
 		return "unknown"
 	}
 }
@@ -510,6 +493,7 @@ func (u UnifieldPtr) MarshalToTime(dst *time.Time) error {
 // non-nil in the returned UnifieldPtr.
 func String(val string) UnifieldPtr {
 	v := val
+
 	return UnifieldPtr{strP: &v, type_: valueString}
 }
 
@@ -520,6 +504,7 @@ func String(val string) UnifieldPtr {
 // (i64P) will be non-nil in the returned UnifieldPtr.
 func Int(val int) UnifieldPtr {
 	v := int64(val)
+
 	return UnifieldPtr{i64P: &v, type_: valueInt}
 }
 
@@ -530,6 +515,7 @@ func Int(val int) UnifieldPtr {
 // (i64P) will be non-nil in the returned UnifieldPtr.
 func Int8(val int8) UnifieldPtr {
 	v := int64(val)
+
 	return UnifieldPtr{i64P: &v, type_: valueInt8}
 }
 
@@ -540,6 +526,7 @@ func Int8(val int8) UnifieldPtr {
 // (i64P) will be non-nil in the returned UnifieldPtr.
 func Int16(val int16) UnifieldPtr {
 	v := int64(val)
+
 	return UnifieldPtr{i64P: &v, type_: valueInt16}
 }
 
@@ -550,6 +537,7 @@ func Int16(val int16) UnifieldPtr {
 // (i64P) will be non-nil in the returned UnifieldPtr.
 func Int32(val int32) UnifieldPtr {
 	v := int64(val)
+
 	return UnifieldPtr{i64P: &v, type_: valueInt32}
 }
 
@@ -560,6 +548,7 @@ func Int32(val int32) UnifieldPtr {
 // non-nil in the returned UnifieldPtr.
 func Int64(val int64) UnifieldPtr {
 	v := val
+
 	return UnifieldPtr{i64P: &v, type_: valueInt64}
 }
 
@@ -570,6 +559,7 @@ func Int64(val int64) UnifieldPtr {
 // (u64P) will be non-nil in the returned UnifieldPtr.
 func Uint(val uint) UnifieldPtr {
 	v := uint64(val)
+
 	return UnifieldPtr{u64P: &v, type_: valueUint}
 }
 
@@ -580,6 +570,7 @@ func Uint(val uint) UnifieldPtr {
 // (u64P) will be non-nil in the returned UnifieldPtr.
 func Uint8(val uint8) UnifieldPtr {
 	v := uint64(val)
+
 	return UnifieldPtr{u64P: &v, type_: valueUint8}
 }
 
@@ -590,6 +581,7 @@ func Uint8(val uint8) UnifieldPtr {
 // (u64P) will be non-nil in the returned UnifieldPtr.
 func Uint16(val uint16) UnifieldPtr {
 	v := uint64(val)
+
 	return UnifieldPtr{u64P: &v, type_: valueUint16}
 }
 
@@ -600,6 +592,7 @@ func Uint16(val uint16) UnifieldPtr {
 // (u64P) will be non-nil in the returned UnifieldPtr.
 func Uint32(val uint32) UnifieldPtr {
 	v := uint64(val)
+
 	return UnifieldPtr{u64P: &v, type_: valueUint32}
 }
 
@@ -610,6 +603,7 @@ func Uint32(val uint32) UnifieldPtr {
 // non-nil in the returned UnifieldPtr.
 func Uint64(val uint64) UnifieldPtr {
 	v := val
+
 	return UnifieldPtr{u64P: &v, type_: valueUint64}
 }
 
@@ -620,6 +614,7 @@ func Uint64(val uint64) UnifieldPtr {
 // (f64P) will be non-nil in the returned UnifieldPtr.
 func Float32(val float32) UnifieldPtr {
 	v := float64(val)
+
 	return UnifieldPtr{f64P: &v, type_: valueFloat32}
 }
 
@@ -630,6 +625,7 @@ func Float32(val float32) UnifieldPtr {
 // non-nil in the returned UnifieldPtr.
 func Float64(val float64) UnifieldPtr {
 	v := val
+
 	return UnifieldPtr{f64P: &v, type_: valueFloat64}
 }
 
@@ -653,5 +649,6 @@ func Err(val error) UnifieldPtr {
 // non-nil in the returned UnifieldPtr.
 func Time(val time.Time) UnifieldPtr {
 	v := val
+
 	return UnifieldPtr{tmP: &v, type_: valueTime}
 }
