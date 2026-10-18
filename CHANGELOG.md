@@ -1,6 +1,10 @@
 # Change Log
 
-## [v0.0.11] — 2026-10-17
+## [v0.0.11] — 2026-10-19
+
+### Improved
+- Code formatting cleaned up: improved readability, fixed minor style issues throughout the library, making it easier to maintain and review.
+- Refactored list and stack operations behind the scenes to reduce duplicated code, improving speed and reliability without changing how you use the library.
 
 ### Added
 - Callback functions for list and stack operations: `MergeWithClb`, `AddAllWithClb`, `PushFieldsWithClb` — call your function on each item before it's added, abort early if needed
