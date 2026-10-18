@@ -136,6 +136,135 @@ func BenchmarkUnitfieldList_Clear_FastReset(b *testing.B) {
 	}
 }
 
+// --- Callback-related benchmarks ---
+
+func BenchmarkUnitfieldList_Merge_Normal(b *testing.B) {
+	b.ReportAllocs()
+	srcA := newUnitfieldListValue(100, "a")
+	srcB := newUnitfieldListValue(100, "b")
+	b.ResetTimer()
+	for range b.N {
+		dst := NewUnitfieldList()
+		dst.Merge(srcA)
+		dst.Merge(srcB)
+		_ = dst.Len()
+	}
+}
+
+func BenchmarkUnitfieldList_MergeWithClb_nopeCallback(b *testing.B) {
+	b.ReportAllocs()
+	srcA := newUnitfieldListValue(100, "a")
+	srcB := newUnitfieldListValue(100, "b")
+	b.ResetTimer()
+	for range b.N {
+		dst := NewUnitfieldList()
+		if err := dst.MergeWithClb(srcA, nopeCallback); err != nil {
+			b.Fatal(err)
+		}
+		if err := dst.MergeWithClb(srcB, nopeCallback); err != nil {
+			b.Fatal(err)
+		}
+		_ = dst.Len()
+	}
+}
+
+func BenchmarkUnitfieldList_MergeWithClb_Functional(b *testing.B) {
+	b.ReportAllocs()
+	srcA := newUnitfieldListValue(100, "a")
+	srcB := newUnitfieldListValue(100, "b")
+	b.ResetTimer()
+	for range b.N {
+		dst := NewUnitfieldList()
+		if err := dst.MergeWithClb(srcA, func(field unifielder.Unifielder) error { return nil }); err != nil {
+			b.Fatal(err)
+		}
+		if err := dst.MergeWithClb(srcB, func(field unifielder.Unifielder) error { return nil }); err != nil {
+			b.Fatal(err)
+		}
+		_ = dst.Len()
+	}
+}
+
+func BenchmarkUnitfieldList_AddAll_Normal(b *testing.B) {
+	b.ReportAllocs()
+	items := make([]unifielder.Unifielder, 500)
+	for i := range items {
+		items[i] = Int(i)
+	}
+	b.ResetTimer()
+	for range b.N {
+		u := NewUnitfieldList()
+		u.AddAll(items)
+		_ = u.Len()
+	}
+}
+
+func BenchmarkUnitfieldList_AddAllWithClb_nopeCallback(b *testing.B) {
+	b.ReportAllocs()
+	items := make([]unifielder.Unifielder, 500)
+	for i := range items {
+		items[i] = Int(i)
+	}
+	b.ResetTimer()
+	for range b.N {
+		u := NewUnitfieldList()
+		if err := u.AddAllWithClb(items, nopeCallback); err != nil {
+			b.Fatal(err)
+		}
+		_ = u.Len()
+	}
+}
+
+func BenchmarkUnitfieldList_AddAllWithClb_Functional(b *testing.B) {
+	b.ReportAllocs()
+	items := make([]unifielder.Unifielder, 500)
+	for i := range items {
+		items[i] = Int(i)
+	}
+	b.ResetTimer()
+	for range b.N {
+		u := NewUnitfieldList()
+		if err := u.AddAllWithClb(items, func(field unifielder.Unifielder) error { return nil }); err != nil {
+			b.Fatal(err)
+		}
+		_ = u.Len()
+	}
+}
+
+func BenchmarkUnitfieldList_AddStr_Single(b *testing.B) {
+	b.ReportAllocs()
+	b.ResetTimer()
+	for range b.N {
+		u := NewUnitfieldList()
+		u.AddStr("value")
+		_ = u.Len()
+	}
+}
+
+func BenchmarkUnitfieldList_AddStrWithClb_nopeCallback(b *testing.B) {
+	b.ReportAllocs()
+	b.ResetTimer()
+	for range b.N {
+		u := NewUnitfieldList()
+		if err := u.AddStrWithClb("value", nopeCallback); err != nil {
+			b.Fatal(err)
+		}
+		_ = u.Len()
+	}
+}
+
+func BenchmarkUnitfieldList_AddStrWithClb_Functional(b *testing.B) {
+	b.ReportAllocs()
+	b.ResetTimer()
+	for range b.N {
+		u := NewUnitfieldList()
+		if err := u.AddStrWithClb("value", func(field unifielder.Unifielder) error { return nil }); err != nil {
+			b.Fatal(err)
+		}
+		_ = u.Len()
+	}
+}
+
 // newUnitfieldListValue creates a UnitfieldList with count items using the given prefix.
 func newUnitfieldListValue(count int, prefix string) *UnitfieldList {
 	u := NewUnitfieldList()

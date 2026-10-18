@@ -494,55 +494,38 @@ func (u Unifield) MarshalToTime(dst *time.Time) error {
 func typeName(t valueType) string {
 	switch t {
 	case valueEmpty:
-
 		return "empty"
 	case valueString:
-
 		return "str"
 	case valueInt:
-
 		return "int"
 	case valueInt8:
-
 		return "int8"
 	case valueInt16:
-
 		return "int16"
 	case valueInt32:
-
 		return "int32"
 	case valueInt64:
-
 		return "int64"
 	case valueUint:
-
 		return "uint"
 	case valueUint8:
-
 		return "uint8"
 	case valueUint16:
-
 		return "uint16"
 	case valueUint32:
-
 		return "uint32"
 	case valueUint64:
-
 		return "uint64"
 	case valueFloat32:
-
 		return "float32"
 	case valueFloat64:
-
 		return "float64"
 	case valueError:
-
 		return "error"
 	case valueTime:
-
 		return "time.Time"
 	default:
-
 		return "unknown"
 	}
 }

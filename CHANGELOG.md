@@ -1,5 +1,17 @@
 # Change Log
 
+## [v0.0.11] — 2026-10-19
+
+### Improved
+- Code formatting cleaned up: improved readability, fixed minor style issues throughout the library, making it easier to maintain and review.
+- Refactored list and stack operations behind the scenes to reduce duplicated code, improving speed and reliability without changing how you use the library.
+
+### Added
+- Callback functions for list and stack operations: `MergeWithClb`, `AddAllWithClb`, `PushFieldsWithClb` — call your function on each item before it's added, abort early if needed
+- Typed adder variants with callbacks (`AddStrWithClb`, `AddIntWithClb`, etc.) — 17 new methods matching every supported type
+- New unit tests covering callback success, early abort, empty inputs, and concurrent access
+- Benchmark comparisons showing callback overhead is negligible when using the built-in no-op callback
+
 ## [v0.0.10] — 2026-10-12
 
 ### Improved

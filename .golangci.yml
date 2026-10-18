@@ -144,16 +144,12 @@ linters:
           - cyclop
           - exhaustruct_v5
           - gosec
-          - nlreturn
-          - wsl_v5
 
       - path: unified_field\.go
         linters:
           - cyclop
           - exhaustruct_v5
           - gosec
-          - nlreturn
-          - wsl_v5
           - forcetypeassert
 
       - path: unified_fields\.go
@@ -161,8 +157,6 @@ linters:
           - cyclop
           - exhaustruct_v5
           - gosec
-          - nlreturn
-          - wsl_v5
 
       - path: unified_field_list\.go
         linters:
@@ -170,24 +164,18 @@ linters:
           - exhaustruct_v5
           - fieldalignment
           - gosec
-          - nlreturn
-          - wsl_v5
 
       - path: unitfield_list\.go
         linters:
           - cyclop
           - exhaustruct_v5
           - gosec
-          - nlreturn
-          - wsl_v5
 
       - path: unitfield_stack\.go
         linters:
           - cyclop
           - exhaustruct_v5
           - gosec
-          - nlreturn
-          - wsl_v5
           - varnamelen
 
       - source: "^* "

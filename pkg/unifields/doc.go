@@ -135,6 +135,9 @@
 //
 // Additional methods on UnitfieldList (thread-safe via sync.RWMutex):
 //   - Merge(source *UnitfieldList) — appends all items from source list (each element cloned); DO NOT pass same list as receiver and source (deadlock due to non-reentrant mutex)
+//   - MergeWithClb(source *UnitfieldList, clb func(field Unifielder) error) error — merge with per-item callback; aborts early if callback returns error (all-or-nothing)
+//   - AddAll(flds []Unifielder) — bulk adds cloned Unifielders
+//   - AddAllWithClb(flds []Unifielder, clb func(field Unifielder) error) error — bulk add with per-item callback; aborts early if callback returns error (all-or-nothing)
 //   - GetAfter(index uint) []Unifielder — returns copy of items from index N onward
 //   - RemoveAfter(index uint) — keeps element at index, drops after; removed items returned to pool
 //   - RemoveBefore(index uint) — keeps element at index, drops before; removed items returned to pool
