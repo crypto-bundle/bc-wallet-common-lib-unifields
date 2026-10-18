@@ -79,7 +79,7 @@ Each exported method delegates to a private `*NoLock` variant that assumes the c
 - `Merge(source *UnitfieldList)` acquires exclusive lock on caller (`u`) and shared RLock on source (`source`)
 - **Critical:** DO NOT call `list.Merge(list)` — self-merge causes deadlock because the same mutex is locked both exclusively (via Lock()) and subsequently for reading (via RLock()). Since Go's sync.RWMutex is not reentrant, RLock() blocks waiting for exclusive release, but exclusive lock holder never releases it.
 
-#### Public/private locking matrix
+#### Public/private locking matrix (UnitfieldList)
 
 | Exported method | Lock type | Private counterpart |
 |----------------|-----------|---------------------|
@@ -90,17 +90,22 @@ Each exported method delegates to a private `*NoLock` variant that assumes the c
 | `Merge(*UnitfieldList)` | `mu.Lock()` on `this`, `mu.RLock()` on `source` | `mergeWithClbNoLock([]Unifielder, clb)` |
 | `MergeWithClb(source *UnitfieldList, func(field Unifielder) error) error` | `mu.Lock()` on `this`, `mu.RLock()` on `source` | `mergeWithClbNoLock([]Unifielder, clb)` |
 | `AddAllWithClb([]Unifielder, func(field Unifielder) error) error` | `mu.Lock()` / `defer mu.Unlock()` | `addAllWithClbNoLock([]Unifielder, clb)` |
-| `AddStr`…`AddTime` (typed) | `mu.Lock()` / `defer mu.Unlock()` | `addStrNoLock`…`addTimeNoLock` |
-| `AddStrWithClb`…`AddTimeWithClb` (typed) | `mu.Lock()` / `defer mu.Unlock()` | `addStrWithClbNoLock`…`addTimeWithClbNoLock` |
+| `Add(Unifielder)` / `AddWithClb(Unifielder, clb)` | `mu.Lock()` / `defer mu.Unlock()` | `addNoLockWithClb(Unifielder, clb)` |
+| `AddStr…AddTime` (typed) / `AddStrWithClb…AddTimeWithClb` | `mu.Lock()` / `defer mu.Unlock()` | delegate to `addNoLockWithClb(factory(value), callback)` |
 
-#### Public/private locking matrix
+#### Public/private locking matrix (UnifieldStack)
 
 | Exported method | Lock type | Private counterpart |
 |----------------|-----------|---------------------|
-| `Push`, `PushFields`, `Pop`, `PopN`, `Clear` | `mu.Lock()` / `defer mu.Unlock()` | `pushNoLock`, `popNoLock`, `popNNolock`, `clearNoLock` |
+| `Push`, `PushFields`, `Pop`, `PopN`, `Clear` | `mu.Lock()` / `defer mu.Unlock()` | `pushNoLockWithClb`, `popNNolockInt`, `clearNoLock` |
+| `PushXxx` / `PushXxxWithClb` (17 types: Int, Int8…Time) | `mu.Lock()` / `defer mu.Unlock()` | `pushNoLockWithClb(factory(value), callback)` |
+| `PushFieldsWithClb([]Unifielder, func(field Unifielder) error) error` | `mu.Lock()` / `defer mu.Unlock()` | `pushFieldsNoLockWithClb(fields, clb)` |
 | `Len`, `GetTop`, `Peek` | `mu.RLock()` / `defer mu.RUnlock()` | `lenNoLock`, `getTopNoLock` |
 | `PopField()` | delegates to `Pop()` | N/A (inherits Pop's lock) |
 | `Peek()` | `mu.RLock()` | delegates to `getTopNoLock()` (no separate `peekNoLock`) |
+| `Flush()` | `mu.Lock()` / `defer mu.Unlock()` | `flush()` (clone + pool + truncate) |
+
+**Key principle:** Internal `_NoLock` / `_NoLockWithClb` helpers **DO NOT acquire locks** — the caller holds them. This enables recursive `_NoLock` calls from other internal methods (e.g., `Merge` holds both locks and calls `mergeWithClbNoLock`). Panic is eliminated when calling with `nopeCallback` — the result is silently ignored via `_ = helper(...)`.
 
 ## Design conventions
 

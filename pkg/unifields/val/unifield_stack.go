@@ -29,6 +29,7 @@ package val
 
 import (
 	"sync"
+	"time"
 
 	unifielder "github.com/crypto-bundle/bc-wallet-common-lib-unifields/pkg/unifields/unifielder"
 )
@@ -40,14 +41,16 @@ import (
 // no zero-value structs. Callers must check results before use.
 //
 // Thread safety: UnifieldStack is safe for concurrent access by multiple goroutines.
-// Write methods (Push, PushFields, Pop, PopN, Clear) acquire exclusive Lock;
+// Write methods (Push, PushFields, PushXxx, Pop, PopN, Clear) acquire exclusive Lock;
 // read-only methods (Len, GetTop, Peek) acquire shared RLock for concurrent readers.
 //
 // # Usage Example
 //
 //	stack := val.NewUnifieldStack()
-//	stack.Push(val.String("key", "value"))             // val.Unifield
-//	stack.Push(ptr.Int("status", 200))                 // ptr.UnifieldPtr (polymorphic!)
+//	stack.Push(val.String("key", "value"))              // polimorphic (Unifielder)
+//	stack.Push(ptr.Int("status", 200))                  // polimorphic (Unifielder)
+//	stack.PushInt(42)                                   // typed entry point
+//	stack.PushIntWithClb(100, func(field Unifielder) error { ... }) // typed + callback
 //	top := stack.GetTop()                               // peek without removing
 //	popped := stack.Pop()                               // remove and return top
 //	all := stack.PopN(3)                                // pop up to 3 elements
@@ -65,37 +68,21 @@ func NewUnifieldStack() *UnifieldStack {
 	}
 }
 
-// Push adds a single Unifielder onto the top of the stack.
-// Accepts both val.Unifield and ptr.UnifieldPtr via the [unifielder.Unifielder] interface.
-// Thread-safe: acquires exclusive lock.
-func (s *UnifieldStack) Push(fld unifielder.Unifielder) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+// ---------------------------------------------------------------------------
+// Internal helpers — SINGLE generic pusher (NO LOCK, caller holds it)
+// ---------------------------------------------------------------------------
+// pushNoLockWithClb: validates via callback → clone → append. Shared by ALL typed pushers.
+// pushFieldsNoLockWithClb: batch append with intermediate clone buffer (all-or-nothing).
 
-	s.pushNoLock(fld)
-}
-
-// pushNoLock adds fld assuming caller holds s.mu.Lock(). Not safe externally.
-func (s *UnifieldStack) pushNoLock(fld unifielder.Unifielder) {
-	s.items = append(s.items, fld.Clone())
-}
-
-// PushFields adds multiple Unifielders onto the top of the stack.
-// Each element is cloned before storage to maintain immutability — modifying
-// a caller-supplied Unifielder after this call does not affect the stack's contents.
-// If fields is nil or empty, this is a no-op.
-// Thread-safe: acquires exclusive lock.
-func (s *UnifieldStack) PushFields(fields ...unifielder.Unifielder) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	if err := s.pushFieldsNoLockWithClb(fields, nopeCallback); err != nil {
-		panic("internal error: pushFieldsNoLockWithClb returned unexpected error: " + err.Error())
+func (s *UnifieldStack) pushNoLockWithClb(fld unifielder.Unifielder, clb func(field unifielder.Unifielder) error) error {
+	if err := clb(fld); err != nil {
+		return err
 	}
+	s.items = append(s.items, fld.Clone())
+	return nil
 }
 
-// pushFieldsNoLockWithClb pushes fields with callback.
-// Creates intermediate list first — only appends if all callbacks succeed (all-or-nothing).
+// pushFieldsNoLockWithClb pushes multiple items with intermediate clone buffer (all-or-nothing).
 // Caller must hold s.mu.Lock(). Not safe externally.
 func (s *UnifieldStack) pushFieldsNoLockWithClb(fields []unifielder.Unifielder, clb func(field unifielder.Unifielder) error) error {
 	if len(fields) == 0 {
@@ -105,196 +92,377 @@ func (s *UnifieldStack) pushFieldsNoLockWithClb(fields []unifielder.Unifielder, 
 	cloned := make([]unifielder.Unifielder, len(fields))
 	for i := range fields {
 		if err := clb(fields[i]); err != nil {
-			return err // abort early — nothing appended yet
+			return err
 		}
-
 		cloned[i] = fields[i].Clone()
 	}
 
 	s.items = append(s.items, cloned...)
-
 	return nil
 }
 
-// PushFieldsWithClb adds multiple Unifielders onto the top of the stack, calling clb(field) on each before cloning.
-// If clb returns non-nil, stops processing and returns the error immediately — no items are pushed.
-// If fields is nil or empty, this is a no-op.
-// Thread-safe: acquires exclusive lock.
+// ---------------------------------------------------------------------------
+// Public polymorphic pushers — accept pre-prepared Unifielder directly
+// ---------------------------------------------------------------------------
+
+func (s *UnifieldStack) Push(fld unifielder.Unifielder) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	_ = s.pushNoLockWithClb(fld, nopeCallback)
+}
+
+func (s *UnifieldStack) PushWithClb(fld unifielder.Unifielder, clb func(field unifielder.Unifielder) error) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.pushNoLockWithClb(fld, clb)
+}
+
+// ---------------------------------------------------------------------------
+// Bulk push — variadic input, intermediate clone buffer (all-or-nothing)
+// ---------------------------------------------------------------------------
+
+func (s *UnifieldStack) PushFields(fields ...unifielder.Unifielder) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	_ = s.pushFieldsNoLockWithClb(fields, nopeCallback) // nopeCallback never errors — no panic
+}
+
 func (s *UnifieldStack) PushFieldsWithClb(fields []unifielder.Unifielder, clb func(field unifielder.Unifielder) error) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-
 	return s.pushFieldsNoLockWithClb(fields, clb)
 }
 
-// Pop removes and returns the top element from the stack.
-// Returns nil when the stack is empty. Follows the [UnitfieldList] convention:
-// single return value, nil on empty, never panics.
-// Thread-safe: acquires exclusive lock.
+// ---------------------------------------------------------------------------
+// Typed pushers — lock + prepare(factory) → delegate to pushNoLockWithClb
+// ---------------------------------------------------------------------------
+
+// --- Int ---
+
+func (s *UnifieldStack) PushInt(value int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	_ = s.pushNoLockWithClb(Int(value), nopeCallback)
+}
+
+func (s *UnifieldStack) PushIntWithClb(value int, clb func(field unifielder.Unifielder) error) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.pushNoLockWithClb(Int(value), clb)
+}
+
+// --- Int8 ---
+
+func (s *UnifieldStack) PushInt8(value int8) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	_ = s.pushNoLockWithClb(Int8(value), nopeCallback)
+}
+
+func (s *UnifieldStack) PushInt8WithClb(value int8, clb func(field unifielder.Unifielder) error) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.pushNoLockWithClb(Int8(value), clb)
+}
+
+// --- Int16 ---
+
+func (s *UnifieldStack) PushInt16(value int16) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	_ = s.pushNoLockWithClb(Int16(value), nopeCallback)
+}
+
+func (s *UnifieldStack) PushInt16WithClb(value int16, clb func(field unifielder.Unifielder) error) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.pushNoLockWithClb(Int16(value), clb)
+}
+
+// --- Int32 ---
+
+func (s *UnifieldStack) PushInt32(value int32) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	_ = s.pushNoLockWithClb(Int32(value), nopeCallback)
+}
+
+func (s *UnifieldStack) PushInt32WithClb(value int32, clb func(field unifielder.Unifielder) error) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.pushNoLockWithClb(Int32(value), clb)
+}
+
+// --- Int64 ---
+
+func (s *UnifieldStack) PushInt64(value int64) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	_ = s.pushNoLockWithClb(Int64(value), nopeCallback)
+}
+
+func (s *UnifieldStack) PushInt64WithClb(value int64, clb func(field unifielder.Unifielder) error) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.pushNoLockWithClb(Int64(value), clb)
+}
+
+// --- Uint ---
+
+func (s *UnifieldStack) PushUint(value uint) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	_ = s.pushNoLockWithClb(Uint(value), nopeCallback)
+}
+
+func (s *UnifieldStack) PushUintWithClb(value uint, clb func(field unifielder.Unifielder) error) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.pushNoLockWithClb(Uint(value), clb)
+}
+
+// --- Uint8 ---
+
+func (s *UnifieldStack) PushUint8(value uint8) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	_ = s.pushNoLockWithClb(Uint8(value), nopeCallback)
+}
+
+func (s *UnifieldStack) PushUint8WithClb(value uint8, clb func(field unifielder.Unifielder) error) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.pushNoLockWithClb(Uint8(value), clb)
+}
+
+// --- Uint16 ---
+
+func (s *UnifieldStack) PushUint16(value uint16) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	_ = s.pushNoLockWithClb(Uint16(value), nopeCallback)
+}
+
+func (s *UnifieldStack) PushUint16WithClb(value uint16, clb func(field unifielder.Unifielder) error) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.pushNoLockWithClb(Uint16(value), clb)
+}
+
+// --- Uint32 ---
+
+func (s *UnifieldStack) PushUint32(value uint32) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	_ = s.pushNoLockWithClb(Uint32(value), nopeCallback)
+}
+
+func (s *UnifieldStack) PushUint32WithClb(value uint32, clb func(field unifielder.Unifielder) error) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.pushNoLockWithClb(Uint32(value), clb)
+}
+
+// --- Uint64 ---
+
+func (s *UnifieldStack) PushUint64(value uint64) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	_ = s.pushNoLockWithClb(Uint64(value), nopeCallback)
+}
+
+func (s *UnifieldStack) PushUint64WithClb(value uint64, clb func(field unifielder.Unifielder) error) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.pushNoLockWithClb(Uint64(value), clb)
+}
+
+// --- Float32 ---
+
+func (s *UnifieldStack) PushFloat32(value float32) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	_ = s.pushNoLockWithClb(Float32(value), nopeCallback)
+}
+
+func (s *UnifieldStack) PushFloat32WithClb(value float32, clb func(field unifielder.Unifielder) error) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.pushNoLockWithClb(Float32(value), clb)
+}
+
+// --- Float64 ---
+
+func (s *UnifieldStack) PushFloat64(value float64) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	_ = s.pushNoLockWithClb(Float64(value), nopeCallback)
+}
+
+func (s *UnifieldStack) PushFloat64WithClb(value float64, clb func(field unifielder.Unifielder) error) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.pushNoLockWithClb(Float64(value), clb)
+}
+
+// --- String ---
+
+func (s *UnifieldStack) PushStr(value string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	_ = s.pushNoLockWithClb(String(value), nopeCallback)
+}
+
+func (s *UnifieldStack) PushStrWithClb(value string, clb func(field unifielder.Unifielder) error) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.pushNoLockWithClb(String(value), clb)
+}
+
+// --- Error ---
+
+func (s *UnifieldStack) PushErr(value error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	_ = s.pushNoLockWithClb(Err(value), nopeCallback)
+}
+
+func (s *UnifieldStack) PushErrWithClb(value error, clb func(field unifielder.Unifielder) error) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.pushNoLockWithClb(Err(value), clb)
+}
+
+// --- Time ---
+
+func (s *UnifieldStack) PushTime(value time.Time) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	_ = s.pushNoLockWithClb(Time(value), nopeCallback)
+}
+
+func (s *UnifieldStack) PushTimeWithClb(value time.Time, clb func(field unifielder.Unifielder) error) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.pushNoLockWithClb(Time(value), clb)
+}
+
+// ---------------------------------------------------------------------------
+// Pop / PopN / Flush — remove and return
+// ---------------------------------------------------------------------------
+
 func (s *UnifieldStack) Pop() unifielder.Unifielder { //nolint:ireturn
 	s.mu.Lock()
 	defer s.mu.Unlock()
-
 	return s.pop()
 }
 
-// pop removes and returns the top element from the stack.
-// Caller must hold s.mu.Lock(). Not safe externally.
 func (s *UnifieldStack) pop() unifielder.Unifielder { //nolint:ireturn
 	n := len(s.items)
 	if n == 0 {
 		return nil
 	}
-
 	idx := n - 1
-	result := s.items[idx].Clone() // ① clone BEFORE anything else
-	returnValToPool(s.items[idx])  // ② put original into pool
-	s.items = s.items[:idx]        // ③ truncate
-
-	return result // ④ caller gets independent copy
+	result := s.items[idx].Clone()
+	returnValToPool(s.items[idx])
+	s.items = s.items[:idx]
+	return result
 }
 
-// PopField is an alias for [Pop]. Both names perform the same operation.
 func (s *UnifieldStack) PopField() unifielder.Unifielder { //nolint:ireturn
 	return s.Pop()
 }
 
-// PopN removes and returns up to count elements from the top of the stack.
-// Returns nil when the stack is empty or count <= 0.
-// When count exceeds the stack length, all elements are popped.
-// Elements are returned in bottom-to-top order (slice order), not reversed LIFO.
-// Thread-safe: acquires exclusive lock.
 func (s *UnifieldStack) PopN(count int) []unifielder.Unifielder {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-
 	return s.popNNolockInt(count)
 }
 
-// popNNolockInt pops count elements assuming caller holds s.mu.Lock(). Not safe externally.
 func (s *UnifieldStack) popNNolockInt(count int) []unifielder.Unifielder {
 	if count <= 0 || len(s.items) == 0 {
 		return nil
 	}
-
 	if count >= len(s.items) {
-		// Branch A: pop all elements
 		result := make([]unifielder.Unifielder, len(s.items))
-		for i := range len(s.items) {
-			result[i] = s.items[i].Clone() // clone each element
-			returnValToPool(s.items[i])    // pool original
+		for i := range s.items {
+			result[i] = s.items[i].Clone()
+			returnValToPool(s.items[i])
 		}
-
 		s.items = s.items[:0]
-
 		return result
 	}
-
-	// Branch B: pop partial from top
 	startIdx := len(s.items) - count
-
 	result := make([]unifielder.Unifielder, count)
 	for i := startIdx; i < len(s.items); i++ {
-		result[i-startIdx] = s.items[i].Clone() // clone each element
-		returnValToPool(s.items[i])             // pool original
+		result[i-startIdx] = s.items[i].Clone()
+		returnValToPool(s.items[i])
 	}
-
 	s.items = s.items[:startIdx]
-
 	return result
 }
 
-// Clear removes all elements from the stack, resetting the internal slice to empty.
-// Subsequent calls to Len() return 0. No effect when the stack is already empty.
-// Items are returned to the pool.
-// Thread-safe: acquires exclusive lock.
+// ---------------------------------------------------------------------------
+// Read-only / Clear
+// ---------------------------------------------------------------------------
+
 func (s *UnifieldStack) Clear() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-
 	s.clearNoLock()
 }
 
-// clearNoLock clears all items from the stack and returns them to the pool.
-// Caller must hold s.mu.Lock(). Not safe externally.
 func (s *UnifieldStack) clearNoLock() {
 	for _, item := range s.items {
 		returnValToPool(item)
 	}
-
 	s.items = s.items[:0]
 }
 
-// Len returns the number of elements currently stored in the stack.
-// Thread-safe: acquires shared read lock, allowing concurrent readers.
 func (s *UnifieldStack) Len() int {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-
 	return s.lenNoLock()
 }
 
-// lenNoLock returns the length assuming caller holds s.mu.RLock(). Not safe externally.
 func (s *UnifieldStack) lenNoLock() int {
 	return len(s.items)
 }
 
-// GetTop returns the top element of the stack without removing it.
-// Returns nil when the stack is empty. Follows the [UnitfieldList] convention:
-// single return value, nil on empty, never panics.
-// Thread-safe: acquires shared read lock, allowing concurrent readers.
 func (s *UnifieldStack) GetTop() unifielder.Unifielder { //nolint:ireturn
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-
 	return s.getTopNoLock()
 }
 
-// getTopNoLock returns the top element assuming caller holds s.mu.RLock(). Not safe externally.
 func (s *UnifieldStack) getTopNoLock() unifielder.Unifielder { //nolint:ireturn
 	n := len(s.items)
 	if n == 0 {
 		return nil
 	}
-
 	return s.items[n-1]
 }
 
-// Peek is an alias for [GetTop]. Both names peek at the top element without popping.
-// Thread-safe: acquires shared read lock.
 func (s *UnifieldStack) Peek() unifielder.Unifielder { //nolint:ireturn
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-
-	return s.getTopNoLock()
+	return s.GetTop()
 }
 
-// Flush removes and returns all elements from the stack as a slice.
-// The stack becomes empty afterward (equivalent to Pop + Clear combined).
-// Items returned are clones; originals are returned to the pool.
-// Thread-safe: acquires exclusive lock.
 func (s *UnifieldStack) Flush() []unifielder.Unifielder {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-
 	return s.flush()
 }
 
-// flush removes and returns all items, returning originals to the pool.
-// Caller must hold s.mu.Lock(). Not safe externally.
 func (s *UnifieldStack) flush() []unifielder.Unifielder {
 	n := len(s.items)
 	if n == 0 {
 		return nil
 	}
-
 	result := make([]unifielder.Unifielder, n)
 	for i := range n {
 		result[i] = s.items[i].Clone()
 		returnValToPool(s.items[i])
 	}
-
 	s.items = s.items[:0]
-
 	return result
 }
