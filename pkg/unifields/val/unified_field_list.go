@@ -59,8 +59,25 @@ func (u *UnitfieldList) Add(fld unifielder.Unifielder) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 
+	_ = u.addNoLockWithClb(fld, nopeCallback)
+}
+
+func (u *UnitfieldList) AddWithClb(fld unifielder.Unifielder, clb func(field unifielder.Unifielder) error) error {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+
+	return u.addNoLockWithClb(fld, clb)
+}
+
+func (u *UnitfieldList) addNoLockWithClb(fld unifielder.Unifielder, clb func(field unifielder.Unifielder) error) error {
+	if err := clb(fld); err != nil {
+		return err
+	}
+
 	c := fld.Clone()
 	u.items = append(u.items, c)
+
+	return nil
 }
 
 // ---------------------------------------------------------------------------
@@ -300,13 +317,27 @@ func (u *UnitfieldList) addTimeWithClbNoLock(value time.Time, clb func(field uni
 // ---------------------------------------------------------------------------
 
 func (u *UnitfieldList) addAllWithClbNoLock(flds []unifielder.Unifielder, clb func(field unifielder.Unifielder) error) error {
+	if len(flds) == 0 {
+		return nil
+	}
+
+	// Intermediate clone buffer — all-or-nothing semantics
+	cloned := make([]unifielder.Unifielder, len(flds))
 	for i := range flds {
 		if err := clb(flds[i]); err != nil {
 			return err
 		}
-		u.items = append(u.items, flds[i].Clone())
+		cloned[i] = flds[i].Clone()
 	}
+
+	u.items = append(u.items, cloned...)
 	return nil
+}
+
+func (u *UnitfieldList) addAllNoLock(flds []unifielder.Unifielder) {
+	for _, item := range flds {
+		u.items = append(u.items, item.Clone())
+	}
 }
 
 func (u *UnitfieldList) mergeWithClbNoLock(items []unifielder.Unifielder, clb func(field unifielder.Unifielder) error) error {
@@ -334,13 +365,29 @@ func (u *UnitfieldList) mergeWithClbNoLock(items []unifielder.Unifielder, clb fu
 func (u *UnitfieldList) AddStr(value string) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
-	u.addStrNoLock(value)
+
+	_ = u.addNoLockWithClb(String(value), nopeCallback)
+}
+
+func (u *UnitfieldList) AddStrWithClb(value string, clb func(field unifielder.Unifielder) error) error {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+
+	return u.addNoLockWithClb(String(value), clb)
 }
 
 func (u *UnitfieldList) AddInt(value int) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
-	u.addIntNoLock(value)
+
+	_ = u.addNoLockWithClb(Int(value), nopeCallback)
+}
+
+func (u *UnitfieldList) AddIntWithClb(value int, clb func(field unifielder.Unifielder) error) error {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+
+	return u.addNoLockWithClb(Int(value), clb)
 }
 
 func (u *UnitfieldList) AddInt8(value int8) {
@@ -419,18 +466,6 @@ func (u *UnitfieldList) AddTime(value time.Time) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	u.addTimeNoLock(value)
-}
-
-func (u *UnitfieldList) AddStrWithClb(value string, clb func(field unifielder.Unifielder) error) error {
-	u.mu.Lock()
-	defer u.mu.Unlock()
-	return u.addStrWithClbNoLock(value, clb)
-}
-
-func (u *UnitfieldList) AddIntWithClb(value int, clb func(field unifielder.Unifielder) error) error {
-	u.mu.Lock()
-	defer u.mu.Unlock()
-	return u.addIntWithClbNoLock(value, clb)
 }
 
 func (u *UnitfieldList) AddInt8WithClb(value int8, clb func(field unifielder.Unifielder) error) error {
