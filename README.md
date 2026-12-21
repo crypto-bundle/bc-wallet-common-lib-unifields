@@ -1,10 +1,10 @@
 # bc-wallet-common-lib-unifields
 
-A Go library providing a `zapcore.Field`-like typed value container called **Unifield** — a struct that holds exactly one typed value paired with a string key identifier. Unifields use flat storage internally (a single struct with separate fields for each type and a discriminator tag), which avoids per-field heap allocation and enables cheap copy semantics via `Clone()`.
+A Go library providing a `zapcore.Field`-like typed value container called **Unifield** — a struct that holds exactly one typed value. The library offers three implementations: value-based (`val.Unifield`), pointer-based (`ptr.UnifieldPtr`) and generic-functions-based (`gen.Field`). The value-based variant uses flat storage internally (a single struct with separate fields for each type and a discriminator tag), which avoids per-field heap allocation and enables cheap copy semantics via `Clone()`.
 
 ## Features
 
-- **Two implementations**: value-based (`val.Unifield`) and pointer-based (`ptr.UnifieldPtr`)
+- **Three implementations**: value-based (`val.Unifield`), pointer-based (`ptr.UnifieldPtr`) and generic-functions-based (`gen.Field` with compile-time `gen.Value` type constraints)
 - **Recommended collection**: [`UnitfieldList`](./pkg/unifields/) with list manipulation methods (`Merge`, `GetAfter`, `RemoveAfter`, `RemoveBefore`, `Clear`)
 - **Legacy collection**: `Unifields` (deprecated in favor of `UnitfieldList`)
 - **15 supported types**: string, integers (`int`, `int8`–`int64`, `uint`, `uint8`–`uint64`), floats (`float32`, `float64`), `error`, and `time.Time`
@@ -66,6 +66,37 @@ err := f3.MarshalToStr(nil)   // ErrDstNil
 ### Cloning
 
 `Clone()` returns a shallow copy implementing [Unifielder]. Modifying the original does not affect the clone's stored values (for val types; ptr types share the same underlying pointers since Clone only copies the struct, not heap data).
+
+### Generic-functions implementation (`gen`)
+
+The `gen` package stores the value as `any` and performs all typed access through generic functions — no `valueType` discriminator tag is required. The type parameter is constrained by the `gen.Value` type set (string, all integer and float types, `time.Time`), so unsupported types are rejected at compile time. `error` cannot be part of the constraint (interfaces with methods cannot be union terms), so error values use the dedicated `gen.Err` factory; `gen.Err(nil)` produces an empty Field.
+
+```go
+import "github.com/crypto-bundle/bc-wallet-common-lib-unifields/pkg/unifields/gen"
+
+// Generic factory — only gen.Value types compile
+f1 := gen.New(200)               // gen.Field holding an int
+f2 := gen.New(time.Now())        // gen.Field holding a time.Time
+f3 := gen.Err(err)               // error values via the dedicated factory
+
+// Generic reader with compile-time destination typing
+var code int
+if err := gen.MarshalTo(f1, &code); err != nil {
+    // handle type mismatch or nil dst
+}
+
+// Typed factories and readers follow the same matrix as val/ptr
+f4 := gen.String("alice")
+var name string
+_ = f4.MarshalToStr(&name)
+```
+
+The `gen` package also provides generic collections over `gen.Field`:
+
+```go
+stack := gen.NewFieldStack()     // LIFO: Push/Peek/Pop/PopN/Flush/Clear/Len
+list := gen.NewFieldList()       // thread-safe list: Add/AddAll/Merge/MergeWithClb/GetAfter/RemoveAfter/RemoveBefore/Clear
+```
 
 ### Collection — Unifields (legacy)
 
@@ -176,13 +207,14 @@ Available methods:
 - `Clear()` — resets the stack to empty; all elements returned to the pool
 - `Len() int` — current number of elements
 
-## Choosing Between `val` and `ptr`
+## Choosing Between `val`, `ptr` and `gen`
 
-| Criteria         | `val.Unifield`              | `ptr.UnifieldPtr`          |
-|------------------|-----------------------------|----------------------------|
-| Allocs per field | 0                           | 1 (heap copy)              |
-| Struct size      | ~56 bytes                   | ~80 bytes + heap pointers  |
-| Best for         | Zero-cost hot paths         | Pointer identity needed    |
+| Criteria         | `val.Unifield`              | `ptr.UnifieldPtr`          | `gen.Field`                     |
+|------------------|-----------------------------|----------------------------|---------------------------------|
+| Allocs per field | 0                           | 1 (heap copy)              | 0–1 (interface boxing)          |
+| Struct size      | ~56 bytes                   | ~80 bytes + heap pointers  | ~16 bytes + boxed value         |
+| Type safety      | Runtime checks              | Runtime checks             | Compile-time (`Value` constraint)|
+| Best for         | Zero-cost hot paths         | Pointer identity needed    | Type-safe generic code          |
 
 Benchmarks show `val` factories execute at ~0.3ns/ops with zero allocations vs `ptr` at ~0.8ns/ops with one allocation per factory call. For high-throughput scenarios creating thousands of Unifields per second, `val` reduces both CPU cycles and GC pressure.
 
@@ -206,10 +238,20 @@ pkg/unifields/
 │   ├── unified_field_list_test.go            # UnitfieldList unit tests
 │   └─️ unified_field_list_benchmark_test.go  # UnitfieldList benchmarks
 └─️ ptr/
-    ├── unified_field_ptr.go          # UnifieldPtr struct, factories, Clone(), MarshalTo*
-    ├── unified_field_ptr_test.go     # Ptr unit tests
-    ├─️ unified_field_ptr_benchmark_test.go # Ptr benchmarks
-    └── doc.go                        # Ptr package godoc (detailed API reference)
+│   ├── unified_field_ptr.go          # UnifieldPtr struct, factories, Clone(), MarshalTo*
+│   ├── unified_field_ptr_test.go     # Ptr unit tests
+│   ├─️ unified_field_ptr_benchmark_test.go # Ptr benchmarks
+│   └── doc.go                        # Ptr package godoc (detailed API reference)
+└─️ gen/
+    ├── field.go                      # Field struct, Value constraint, generic factories/readers
+    ├── field_test.go                 # Field unit tests
+    ├── field_benchmark_test.go       # Field benchmarks
+    ├── field_stack.go                # FieldStack LIFO stack (thread-safe)
+    ├── field_stack_test.go           # FieldStack unit tests
+    ├── field_stack_benchmark_test.go # FieldStack benchmarks
+    ├── field_list.go                 # FieldList thread-safe list with manipulation methods
+    ├── field_list_test.go            # FieldList unit tests
+    └── field_list_benchmark_test.go  # FieldList benchmarks
 ```
 
 ### Import paths
@@ -220,6 +262,7 @@ pkg/unifields/
 | Interface | `github.com/crypto-bundle/bc-wallet-common-lib-unifields/pkg/unifields/unifielder` |
 | Value-based | `github.com/crypto-bundle/bc-wallet-common-lib-unifields/pkg/unifields/val` |
 | Pointer-based | `github.com/crypto-bundle/bc-wallet-common-lib-unifields/pkg/unifields/ptr` |
+| Generic-functions-based | `github.com/crypto-bundle/bc-wallet-common-lib-unifields/pkg/unifields/gen` |
 
 ### Wrapper functions (no `val/` import needed)
 
@@ -256,6 +299,8 @@ Both `val.Unifield` and `ptr.UnifieldPtr` support identical APIs for the same 15
 | float64 | Float64(val float64) | MarshalToFloat64(*float64) | AddFloat64 |
 | error | Err(val error) | MarshalToError(*error) | AddErr |
 | time.Time | Time(val time.Time) | MarshalToTime(*time.Time) | AddTime |
+
+The generic implementation (`gen`) supports the same type matrix with two entry points per operation: a generic factory `gen.New[T]` (or typed wrappers `gen.String`, `gen.Int`, …) and a generic reader `gen.MarshalTo[T]` (or typed `MarshalTo*` methods). Error values use `gen.Err` / `MarshalToError` — see the [generic-functions implementation](#generic-functions-implementation-gen) section.
 
 ## UnitfieldList methods
 
