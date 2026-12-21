@@ -1,5 +1,17 @@
 # Change Log
 
+## [v0.0.13] — 2026-12-22
+
+### Added
+- Generic-functions implementation in `pkg/unifields/gen`: the universal value is stored as `any` and all typed access is performed through generic functions (`gen.New[T]`, `gen.MarshalTo[T]`) constrained by the `gen.Value` type set — no `valueType` discriminator tag. Unsupported types are rejected at compile time.
+- `gen.Field` — single typed value with typed factories/readers for all 15 supported types (error values use the dedicated `gen.Err` factory / `MarshalToError` reader).
+- `gen.FieldStack` — thread-safe LIFO stack over `gen.Field` (`Push`, `Peek`, `Pop`, `PopN`, `Flush`, `Clear`, `Len`).
+- `gen.FieldList` — thread-safe list over `gen.Field` with manipulation methods (`Add`, `AddAll`, `AddAllWithClb`, `Merge`, `MergeWithClb`, `GetAfter`, `RemoveAfter`, `RemoveBefore`, `Clear`).
+- Unit tests and benchmarks for all new `gen` types.
+
+### Changed
+- Updated `AGENTS.md`, `README.md` and `pkg/unifields/doc.go`: documented the third (generic) implementation, extended the choosing-between-implementations and Supported types & API tables. No changes to the public API of `val`/`ptr`.
+
 ## [v0.0.12] — 2026-12-22
 
 ### Changed
