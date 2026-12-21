@@ -6,13 +6,14 @@
 
 ## Package overview
 
-This repo contains **three** packages under `pkg/unifields/`:
+This repo contains **four** packages under `pkg/unifields/`:
 
 | Package | Variant | Storage pattern | Per-field alloc | Struct size | Interface |
 |---------|---------|----------------|-----------------|-------------|-----------|
 | `unifields` | Collection + wrappers | Slice of `Unifielder` | N/A | ~16 bytes (slice header) | Holds `Unifielder` items |
 | `val` | Value-based | Flat value fields | Zero | ~56 bytes | Implements `Unifielder` |
 | `ptr` | Pointer-based | Pointer fields | One alloc per factory | ~80 bytes | Implements `Unifielder` |
+| `gen` | Generic-functions-based | Single `any` value, generic access | 0–1 (interface boxing) | ~16 bytes | Standalone (concrete `Clone() Field`) |
 
 **Quick access:** Consumers can use factory functions directly from `pkg/unifields/` without importing sub-packages: `unifields.String(...)`, `unifields.Int(...)`, etc. These wrap `val.` internally for zero-allocation usage. Both `val.Unifield` and `ptr.UnifieldPtr` share the same 15 supported types and identical API conventions. Use `val` for zero-allocation hot paths; use `ptr` when pointer identity or deferred binding is needed.
 
@@ -42,6 +43,16 @@ pkg/unifields/
     ├── unified_field_ptr.go      # UnifieldPtr struct, factories, Clone(), MarshalTo*
     ├── unified_field_ptr_test.go # Ptr unit tests
     ├─️ unified_field_ptr_benchmark_test.go # Ptr benchmarks
+└─️ gen/
+    ├── field.go                  # Field struct, Value constraint, generic factories/readers
+    ├── field_test.go             # Field unit tests
+    ├── field_benchmark_test.go   # Field benchmarks
+    ├── field_stack.go            # FieldStack LIFO stack (sync.RWMutex)
+    ├── field_stack_test.go       # FieldStack unit tests
+    ├── field_stack_benchmark_test.go   # FieldStack benchmarks
+    ├── field_list.go             # FieldList list manipulation methods
+    ├── field_list_test.go        # FieldList unit tests
+    └── field_list_benchmark_test.go    # FieldList benchmarks
 ```
 
 ### Supported types
@@ -63,6 +74,8 @@ pkg/unifields/
 | float64 | `Float64(val float64)` | `MarshalToFloat64(dst *float64)` | `AddFloat64` | `f64 float64` | `f64P *float64` |
 | error | `Err(val error)` | `MarshalToError(dst *error)` | `AddErr` | `err error` | `errP error` |
 | time.Time | `Time(val time.Time)` | `MarshalToTime(dst *time.Time)` | `AddTime` | `tm time.Time` | `tmP *time.Time` |
+
+The `gen` implementation stores every value in a single `val any` field (no per-type backing fields, no `valueType` tag). Typed access is performed entirely by generic functions: `gen.New[T]` / typed factories store, `gen.MarshalTo[T]` / typed `MarshalTo*` methods read. The `gen.Value` constraint enumerates the 14 value types; `error` values use the dedicated `gen.Err` factory and `MarshalToError` reader (interfaces with methods cannot be union constraint terms).
 
 ### Thread safety (`UnifieldStack`)
 
@@ -105,6 +118,10 @@ Each exported method delegates to a private `*NoLock` variant that assumes the c
 | `Peek()` | `mu.RLock()` | delegates to `getTopNoLock()` (no separate `peekNoLock`) |
 | `Flush()` | `mu.Lock()` / `defer mu.Unlock()` | `flush()` (clone + pool + truncate) |
 
+#### Public/private locking matrix (gen.FieldStack / gen.FieldList)
+
+`gen.FieldStack` and `gen.FieldList` follow the same exported/`*NoLock` pattern: exported methods acquire `mu.Lock()`/`mu.RLock()` and delegate to private no-lock variants (`peekNoLock`, `popNoLock`, `popNNoLock`, `flushNoLock` for the stack; `mergeNoLock`, `mergeWithClbNoLock` for the list). `FieldList.Merge`/`MergeWithClb` acquire `mu.Lock()` on the receiver and `mu.RLock()` on the source — self-merge deadlocks (non-reentrant mutex).
+
 **Key principle:** Internal `_NoLock` / `_NoLockWithClb` helpers **DO NOT acquire locks** — the caller holds them. This enables recursive `_NoLock` calls from other internal methods (e.g., `Merge` holds both locks and calls `mergeWithClbNoLock`). Panic is eliminated when calling with `nopeCallback` — the result is silently ignored via `_ = helper(...)`.
 
 ## Design conventions
@@ -140,6 +157,26 @@ type UnifieldPtr struct { //nolint:govet // alignment constrained by string+erro
 }
 ```
 Field layout totals ~80 bytes. Due to alignment constraints with string header (16B) and error interface (16B), rearranging fields would break intentional grouping.
+
+### Generic storage pattern (gen)
+The `gen.Field` type holds the value as `any` and relies on generic functions for all typed access — no discriminator tag:
+```go
+type Value interface {
+    string | int | int8 | int16 | int32 | int64 |
+        uint | uint8 | uint16 | uint32 | uint64 |
+        float32 | float64 | time.Time
+}
+
+type Field struct {
+    val any // the stored value, always one of the canonical Value types (or error via Err)
+}
+```
+- `gen.New[T Value](val T) Field` is the generic factory; typed factories (`gen.String`, `gen.Int`, …) delegate to it.
+- `gen.MarshalTo[To Value](fld Field, dst *To) error` dispatches to the conversion group of `To` (string / signed / unsigned / float / time.Time); typed `MarshalTo*` methods delegate to it.
+- Exact canonical types only: the constraint uses exact types (no `~` terms), so derived types are rejected at compile time and readers can rely on canonical storage.
+- `error` support: `gen.Err(val error)` + `Field.MarshalToError` — kept outside the constraint by design. `gen.Err(nil)` produces an empty Field.
+- No `sync.Pool`: gen fields are plain value copies and become regular GC garbage; only `val.Unifield` participates in pooling.
+- `Clone()` returns the concrete `Field` (not `Unifielder`): gen collections are homogeneous, so no interface return is needed.
 
 ### Interface abstraction (`Unifielder`)
 The shared [Unifielder](./unifielder/common.go) interface enables polymorphic collection storage:
