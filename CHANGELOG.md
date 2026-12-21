@@ -1,5 +1,10 @@
 # Change Log
 
+## [v0.0.12] — 2026-12-22
+
+### Changed
+- Migrated the module to Go `1.27.5`: the `go` directive in `go.mod` is now `go 1.27.5`. No API changes; build, vet, and the full test suite (`-race`) pass on Go 1.27.5.
+
 ## [v0.0.11] — 2026-10-19
 
 ### Improved
