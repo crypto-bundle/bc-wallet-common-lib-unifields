@@ -29,6 +29,7 @@ package ptr
 
 import (
 	"errors"
+	"sync"
 	"testing"
 	"time"
 )
@@ -1088,10 +1089,160 @@ func TestTimeKeyAndPointerOnly(t *testing.T) {
 	}
 }
 
+// ================================================================
+// Factory pool reuse correctness
+// ================================================================
+
+func TestFactoryPoolNoLeakBetweenSameTypeCalls(t *testing.T) {
+	t.Parallel()
+
+	a := Int(1)
+	b := Int(2)
+
+	var gotA, gotB int
+	if err := a.MarshalToInt(&gotA); err != nil {
+		t.Fatalf("MarshalToInt from a failed: %v", err)
+	}
+	if err := b.MarshalToInt(&gotB); err != nil {
+		t.Fatalf("MarshalToInt from b failed: %v", err)
+	}
+
+	if gotA != 1 {
+		t.Errorf("a = %d, want 1 — earlier value must not be overwritten by later factory calls", gotA)
+	}
+	if gotB != 2 {
+		t.Errorf("b = %d, want 2", gotB)
+	}
+}
+
+func TestFactoryPoolMixedTypeSequence(t *testing.T) {
+	t.Parallel()
+
+	strU := String("alpha")
+	intU := Int(-42)
+	fltU := Float64(2.5)
+	tmU := Time(time.Date(2024, 3, 1, 12, 0, 0, 0, time.UTC))
+	errU := Err(errTest)
+
+	var s string
+	if err := strU.MarshalToStr(&s); err != nil || s != "alpha" {
+		t.Errorf("strU read = %q, %v; want alpha", s, err)
+	}
+
+	var i int
+	if err := intU.MarshalToInt(&i); err != nil || i != -42 {
+		t.Errorf("intU read = %d, %v; want -42", i, err)
+	}
+
+	var f float64
+	if err := fltU.MarshalToFloat64(&f); err != nil || f != 2.5 {
+		t.Errorf("fltU read = %f, %v; want 2.5", f, err)
+	}
+
+	var tm time.Time
+	wantTm := time.Date(2024, 3, 1, 12, 0, 0, 0, time.UTC)
+	if err := tmU.MarshalToTime(&tm); err != nil || !tm.Equal(wantTm) {
+		t.Errorf("tmU read = %v, %v; want %v", tm, err, wantTm)
+	}
+
+	var e error
+	if err := errU.MarshalToError(&e); err != nil || !errors.Is(e, errTest) {
+		t.Errorf("errU read = %v, %v; want errTest", e, err)
+	}
+
+	// Each instance must keep exactly one storage pointer non-nil — values of
+	// previously created instances must not leak through the shared pool scratch.
+	for name, u := range map[string]UnifieldPtr{
+		"strU": strU,
+		"intU": intU,
+		"fltU": fltU,
+		"tmU":  tmU,
+		"errU": errU,
+	} {
+		if countNonNilPointers(u) != 1 {
+			t.Errorf("%s has %d non-nil pointer fields, want exactly 1", name, countNonNilPointers(u))
+		}
+	}
+}
+
+func TestFactoryPoolErrNilReuse(t *testing.T) {
+	t.Parallel()
+
+	filled := Err(errTest)
+
+	var e error
+	if err := filled.MarshalToError(&e); err != nil || !errors.Is(e, errTest) {
+		t.Fatalf("filled read = %v, %v; want errTest", e, err)
+	}
+
+	empty := Err(nil)
+
+	var got error
+	if err := empty.MarshalToError(&got); !errors.Is(err, ErrEmptyUnifield) {
+		t.Errorf("empty read err = %v, want ErrEmptyUnifield", err)
+	}
+	if empty.type_ != valueEmpty {
+		t.Errorf("empty type_ = %v, want valueEmpty", empty.type_)
+	}
+}
+
+func TestFactoryPoolConcurrentFactories(t *testing.T) {
+	t.Parallel()
+
+	const workers = 8
+
+	var wg sync.WaitGroup
+	wg.Add(workers)
+
+	for range workers {
+		go func() {
+			defer wg.Done()
+
+			for i := range 1000 {
+				u := Int(i)
+
+				var got int
+				if err := u.MarshalToInt(&got); err != nil || got != i {
+					t.Errorf("concurrent factory read = %d, %v; want %d", got, err, i)
+
+					return
+				}
+			}
+		}()
+	}
+
+	wg.Wait()
+}
+
 func absDiff(a, b float64) float64 {
 	diff := a - b
 	if diff < 0 {
 		return -diff
 	}
 	return diff
+}
+
+// countNonNilPointers returns how many storage pointer fields are set on the UnifieldPtr.
+func countNonNilPointers(u UnifieldPtr) int {
+	count := 0
+	if u.errP != nil {
+		count++
+	}
+	if u.i64P != nil {
+		count++
+	}
+	if u.u64P != nil {
+		count++
+	}
+	if u.f64P != nil {
+		count++
+	}
+	if u.tmP != nil {
+		count++
+	}
+	if u.strP != nil {
+		count++
+	}
+
+	return count
 }

@@ -29,6 +29,7 @@ package gen_test
 
 import (
 	"errors"
+	"sync"
 	"testing"
 	"time"
 
@@ -341,4 +342,112 @@ func TestGenericFactoryAndReader(t *testing.T) {
 	if !gotTime.Equal(tm) {
 		t.Errorf("got %v, want %v", gotTime, tm)
 	}
+}
+
+func TestFactoryPoolNoLeakBetweenSameTypeCalls(t *testing.T) {
+	t.Parallel()
+
+	a := gen.Int(1)
+	b := gen.Int(2)
+
+	var gotA, gotB int
+	if err := a.MarshalToInt(&gotA); err != nil {
+		t.Fatalf("MarshalToInt from a failed: %v", err)
+	}
+	if err := b.MarshalToInt(&gotB); err != nil {
+		t.Fatalf("MarshalToInt from b failed: %v", err)
+	}
+
+	if gotA != 1 {
+		t.Errorf("a = %d, want 1 — earlier value must not be overwritten by later factory calls", gotA)
+	}
+	if gotB != 2 {
+		t.Errorf("b = %d, want 2", gotB)
+	}
+}
+
+func TestFactoryPoolMixedTypeSequence(t *testing.T) {
+	t.Parallel()
+
+	strFld := gen.String("alpha")
+	intFld := gen.Int(-42)
+	fltFld := gen.Float64(2.5)
+	tmFld := gen.Time(time.Date(2024, 3, 1, 12, 0, 0, 0, time.UTC))
+	errFld := gen.Err(errTest)
+
+	var s string
+	if err := strFld.MarshalToStr(&s); err != nil || s != "alpha" {
+		t.Errorf("strFld read = %q, %v; want alpha", s, err)
+	}
+
+	var i int
+	if err := intFld.MarshalToInt(&i); err != nil || i != -42 {
+		t.Errorf("intFld read = %d, %v; want -42", i, err)
+	}
+
+	var f float64
+	if err := fltFld.MarshalToFloat64(&f); err != nil || f != 2.5 {
+		t.Errorf("fltFld read = %f, %v; want 2.5", f, err)
+	}
+
+	var tm time.Time
+	wantTm := time.Date(2024, 3, 1, 12, 0, 0, 0, time.UTC)
+	if err := tmFld.MarshalToTime(&tm); err != nil || !tm.Equal(wantTm) {
+		t.Errorf("tmFld read = %v, %v; want %v", tm, err, wantTm)
+	}
+
+	var e error
+	if err := errFld.MarshalToError(&e); err != nil || !errors.Is(e, errTest) {
+		t.Errorf("errFld read = %v, %v; want errTest", e, err)
+	}
+}
+
+func TestFactoryPoolErrNilReuse(t *testing.T) {
+	t.Parallel()
+
+	filled := gen.Err(errTest)
+
+	var e error
+	if err := filled.MarshalToError(&e); err != nil || !errors.Is(e, errTest) {
+		t.Fatalf("filled read = %v, %v; want errTest", e, err)
+	}
+
+	empty := gen.Err(nil)
+
+	if !empty.IsEmpty() {
+		t.Error("Err(nil) after a filled Err must stay empty")
+	}
+
+	var got error
+	if err := empty.MarshalToError(&got); !errors.Is(err, gen.ErrEmptyField) {
+		t.Errorf("empty read err = %v, want ErrEmptyField", err)
+	}
+}
+
+func TestFactoryPoolConcurrentFactories(t *testing.T) {
+	t.Parallel()
+
+	const workers = 8
+
+	var wg sync.WaitGroup
+	wg.Add(workers)
+
+	for range workers {
+		go func() {
+			defer wg.Done()
+
+			for i := range 1000 {
+				fld := gen.Int(i)
+
+				var got int
+				if err := fld.MarshalToInt(&got); err != nil || got != i {
+					t.Errorf("concurrent factory read = %d, %v; want %d", got, err, i)
+
+					return
+				}
+			}
+		}()
+	}
+
+	wg.Wait()
 }
