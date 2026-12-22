@@ -36,9 +36,9 @@ pkg/unifields/
     ├── unified_field_list.go     # UnitfieldList type + list manipulation methods
     ├── unified_field_list_test.go         # UnitfieldList unit tests
     └─️ unified_field_list_benchmark_test.go # UnitfieldList benchmarks
-    ├── unitfield_stack.go        # UnifieldStack LIFO stack with sync.RWMutex thread safety
-    ├── unitfield_stack_test.go   # UnifieldStack unit tests (+ 3 concurrent tests)
-    └── unitfield_stack_benchmark_test.go   # UnifieldStack benchmarks
+    ├── unifield_stack.go         # UnifieldStack LIFO stack with sync.RWMutex thread safety
+    ├── unifield_stack_test.go    # UnifieldStack unit tests (+ concurrent tests)
+    └── unifield_stack_benchmark_test.go   # UnifieldStack benchmarks
 └─️ ptr/
     ├── unified_field_ptr.go      # UnifieldPtr struct, factories, Clone(), MarshalTo*
     ├── unified_field_ptr_test.go # Ptr unit tests
@@ -79,7 +79,7 @@ The `gen` implementation stores every value in a single `val any` field (no per-
 
 ### Thread safety (`UnifieldStack`)
 
-`UnifieldStack` uses a [`sync.RWMutex`](https://pkg.go.dev/sync#RWMutex) for safe concurrent access from multiple goroutines. Write operations (`Push`, `PushFields`, `Pop`, `PopN`, `Clear`) acquire exclusive `mu.Lock()`. Read-only operations (`Len`, `GetTop`, `Peek`) acquire shared `mu.RLock()`, allowing concurrent readers.
+`UnifieldStack` uses a [`sync.RWMutex`](https://pkg.go.dev/sync#RWMutex) for safe concurrent access from multiple goroutines. Write operations (`Push`, `PushWithClb`, `PushFields`, `PushFieldsWithClb`, typed `Push<Type>WithClb`, `Pop`, `PopN`, `Clear`, `Flush`) acquire exclusive `mu.Lock()`. Read-only operations (`Len`, `GetTop`, `Peek`) acquire shared `mu.RLock()`, allowing concurrent readers.
 
 Each exported method delegates to a private `*NoLock` variant that assumes the caller already holds the appropriate lock. Never call a `*NoLock` method without holding the lock — this prevents deadlocks from recursive lock acquisition.
 
@@ -110,8 +110,8 @@ Each exported method delegates to a private `*NoLock` variant that assumes the c
 
 | Exported method | Lock type | Private counterpart |
 |----------------|-----------|---------------------|
-| `Push`, `PushFields`, `Pop`, `PopN`, `Clear` | `mu.Lock()` / `defer mu.Unlock()` | `pushNoLockWithClb`, `popNNolockInt`, `clearNoLock` |
-| `PushXxx` / `PushXxxWithClb` (17 types: Int, Int8…Time) | `mu.Lock()` / `defer mu.Unlock()` | `pushNoLockWithClb(factory(value), callback)` |
+| `Push`, `PushWithClb`, `PushFields`, `Pop`, `PopN`, `Clear` | `mu.Lock()` / `defer mu.Unlock()` | `pushNoLockWithClb`, `pushFieldsNoLockWithClb`, `popNNolockInt`, `clearNoLock` |
+| `PushXxx` / `PushXxxWithClb` (15 types: Int, Int8…Time) | `mu.Lock()` / `defer mu.Unlock()` | `pushNoLockWithClb(factory(value), callback)` |
 | `PushFieldsWithClb([]Unifielder, func(field Unifielder) error) error` | `mu.Lock()` / `defer mu.Unlock()` | `pushFieldsNoLockWithClb(fields, clb)` |
 | `Len`, `GetTop`, `Peek` | `mu.RLock()` / `defer mu.RUnlock()` | `lenNoLock`, `getTopNoLock` |
 | `PopField()` | delegates to `Pop()` | N/A (inherits Pop's lock) |
@@ -120,9 +120,9 @@ Each exported method delegates to a private `*NoLock` variant that assumes the c
 
 #### Public/private locking matrix (gen.FieldStack / gen.FieldList)
 
-`gen.FieldStack` and `gen.FieldList` follow the same exported/`*NoLock` pattern: exported methods acquire `mu.Lock()`/`mu.RLock()` and delegate to private no-lock variants (`peekNoLock`, `popNoLock`, `popNNoLock`, `flushNoLock` for the stack; `mergeNoLock`, `mergeWithClbNoLock` for the list). `FieldList.Merge`/`MergeWithClb` acquire `mu.Lock()` on the receiver and `mu.RLock()` on the source — self-merge deadlocks (non-reentrant mutex).
+`gen.FieldStack` and `gen.FieldList` follow the same exported/`*NoLock` pattern: exported methods acquire `mu.Lock()`/`mu.RLock()` and delegate to private no-lock variants (`peekNoLock`, `popNoLock`, `popNNoLock`, `flushNoLock` for the stack; `mergeNoLock`, `mergeWithClbNoLock` for the list). `FieldList.Merge`/`MergeWithClb` acquire `mu.Lock()` on the receiver and `mu.RLock()` on the source — self-merge deadlocks (non-reentrant mutex). `FieldStack.PushWithClb`/`PushFieldsWithClb` (added in v0.0.14) hold `mu.Lock()` and run the callback loop inline: per-item callback before clone/append, early abort on error, all-or-nothing for the bulk variant via an intermediate clone buffer.
 
-**Key principle:** Internal `_NoLock` / `_NoLockWithClb` helpers **DO NOT acquire locks** — the caller holds them. This enables recursive `_NoLock` calls from other internal methods (e.g., `Merge` holds both locks and calls `mergeWithClbNoLock`). Panic is eliminated when calling with `nopeCallback` — the result is silently ignored via `_ = helper(...)`.
+**Key principle:** Internal `_NoLock` / `_NoLockWithClb` helpers **DO NOT acquire locks** — the caller holds them. This enables recursive `_NoLock` calls from other internal methods (e.g., `Merge` holds both locks and calls `mergeWithClbNoLock`). Panic is eliminated when calling with `nopeCallback` — the result is silently ignored via `_ = helper(...)`. All stack `WithClb` helpers (`pushNoLockWithClb`, `pushFieldsNoLockWithClb` in val; inline loops in gen) treat a nil callback as a no-op: the field is pushed without validation.
 
 ## Design conventions
 

@@ -106,12 +106,14 @@
 //
 // The generic implementation provides its own homogeneous collections over [gen.Field]:
 //
-//	stack := gen.NewFieldStack()              // LIFO: Push/Peek/Pop/PopN/Flush/Clear/Len
+//	stack := gen.NewFieldStack()              // LIFO: Push/PushWithClb/PushFieldsWithClb/Peek/Pop/PopN/Flush/Clear/Len
 //	list := gen.NewFieldList()                // thread-safe list with Merge/MergeWithClb/GetAfter/RemoveAfter/RemoveBefore/Clear
 //
 // Both follow the same conventions as [UnitfieldList] and [UnifieldStack]: stored items are
 // cloned on write, empty reads return zero Field or nil, and FieldList.Merge deadlocks on
-// self-merge (non-reentrant mutex).
+// self-merge (non-reentrant mutex). FieldStack.PushWithClb and FieldStack.PushFieldsWithClb
+// invoke a per-item callback before clone/append, abort early if the callback returns an
+// error (all-or-nothing for the bulk variant), and treat a nil callback as a no-op.
 //
 // ### UnitfieldList (recommended)
 //
@@ -147,6 +149,13 @@
 // Pop() returns a **clone** of the top element to preserve immutability — mutations to the
 // returned value do not affect any item stored in the stack or in the pool. Original items
 // are returned to the internal pool after being cloned.
+//
+// Callback support (WithClb): PushWithClb and PushFieldsWithClb invoke the callback for each
+// field before clone/append and abort without appending anything if the callback returns an
+// error — for PushFieldsWithClb the bulk push is all-or-nothing (intermediate clone buffer).
+// Typed pushers PushStrWithClb, PushIntWithClb…PushTimeWithClb mirror the typed list adders.
+// A nil callback is a no-op in all WithClb stack methods — the field(s) are pushed without
+// validation.
 //
 // ### Unifields (deprecated)
 //
