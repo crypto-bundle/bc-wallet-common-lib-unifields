@@ -30,6 +30,7 @@ package unifields
 import (
 	"time"
 
+	unifielder "github.com/crypto-bundle/bc-wallet-common-lib-unifields/pkg/unifields/unifielder"
 	valpkg "github.com/crypto-bundle/bc-wallet-common-lib-unifields/pkg/unifields/val"
 )
 
@@ -81,12 +82,12 @@ func Err(val error) Unifield { return valpkg.Err(val) }
 // Time creates a new Unifield with time.Time value. Zero-allocation path via val.
 func Time(val time.Time) Unifield { return valpkg.Time(val) }
 
-// UnifieldStack re-exported from val for convenience. Consumers can use unifields.UnifieldStack
-// without importing val/.
-type UnifieldStack = valpkg.UnifieldStack
+// UnifielderStack is an alias for [unifielder.UnifielderStack] — the implementation-agnostic
+// LIFO collection over [unifielder.Unifielder]. Consumers can use unifields.UnifielderStack
+// without importing the unifielder/ sub-package directly.
+type UnifielderStack = unifielder.UnifielderStack
 
-// NewUnifieldStack creates a new empty UnifieldStack LIFO stack.
-// Wraps [val.NewUnifieldStack] so consumers never need to import the val/ sub-package directly.
-func NewUnifieldStack() *UnifieldStack {
-	return valpkg.NewUnifieldStack()
-}
+// UnifielderList is an alias for [unifielder.UnifielderList] — the implementation-agnostic
+// ordered collection over [unifielder.Unifielder]. Consumers can use unifields.UnifielderList
+// without importing the unifielder/ sub-package directly.
+type UnifielderList = unifielder.UnifielderList

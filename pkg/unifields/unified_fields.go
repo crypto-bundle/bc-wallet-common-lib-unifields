@@ -38,7 +38,7 @@ type Unifielder = unifielder.Unifielder
 // External users cannot mutate internal state — all Add operations store clones,
 // ensuring that modifying a returned Unifield does not affect the collection's contents.
 //
-// Deprecated: Use [UnitfieldList] for new code. This type is kept for backward compatibility.
+// Deprecated: Use [UnifielderList] for new code. This type is kept for backward compatibility.
 type Unifields struct {
 	items []Unifielder
 }

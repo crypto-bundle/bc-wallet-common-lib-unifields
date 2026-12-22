@@ -83,7 +83,8 @@ var _ unifielder.Unifielder = Unifield{}
 
 // unifieldPool is a sync.Pool that pre-allocates Unifield instances for reuse across factory calls.
 // Each factory function obtains a zeroed Unifield from the pool, sets its fields, and returns
-// a value-copy to the caller. On return to pool, all fields are zeroed for safety.
+// a value-copy to the caller. Pool instances are never returned by library code; consumers
+// own the returned copies and release them to the GC when unreferenced.
 // It must be a global because sync.Pool requires shared state across all factories.
 var unifieldPool = sync.Pool{New: func() any { return new(Unifield) }} //nolint:gochecknoglobals // shared pool required by sync.Pool design
 
@@ -96,15 +97,6 @@ func (u *Unifield) resetToZero() {
 	u.u64 = 0
 	u.f64 = 0
 	u.type_ = valueEmpty
-}
-
-// returnValToPool safely returns only val.Unifield items to the pool.
-// Non-val.Unifield items (e.g. *ptr.UnifieldPtr) are silently skipped —
-// they become regular GC garbage when no longer referenced.
-func returnValToPool(item unifielder.Unifielder) {
-	if u, ok := item.(Unifield); ok {
-		unifieldPool.Put(&u)
-	}
 }
 
 // String creates a new Unifield with string value.
