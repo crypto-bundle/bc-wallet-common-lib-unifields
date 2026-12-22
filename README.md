@@ -4,9 +4,9 @@ A Go library providing a `zapcore.Field`-like typed value container called **Uni
 
 ## Features
 
-- **Three implementations**: value-based (`val.Unifield`), pointer-based (`ptr.UnifieldPtr`) and generic-functions-based (`gen.Field` with compile-time `gen.Value` type constraints)
-- **Implementation-agnostic collections** — `unifielder.UnifielderStack` (LIFO) and `unifielder.UnifielderList` (ordered list) are the only collections of the library: they operate purely on the [Unifielder](./pkg/unifields/unifielder/common.go) interface, accept `val.Unifield`, `ptr.UnifieldPtr` and the `gen.Unifield` adapter, do not depend on the `val`/`ptr`/`gen` packages and perform no pooling
-- **Legacy collection**: `Unifields` (deprecated in favor of `UnifielderList`)
+- **Three implementations**: value-based (`val.Unifield`), pointer-based (`ptr.UnifieldPtr`) and generic-functions-based (`gen.Field` with compile-time `gen.Value` type constraints) — independent "pick-and-choose" packages, none of them imports the root package or any sibling
+- **Shared interface**: `unifields.Unifielder` — declared in the root package with the full typed read API; `val.Unifield` and `ptr.UnifieldPtr` satisfy it directly, `gen.Unifield` is the official adapter for `gen.Field`
+- **Implementation-agnostic collections** — `unifields.UnifielderStack` (LIFO) and `unifields.UnifielderList` (ordered list) are the only collections of the library: they operate purely on the [Unifielder](./pkg/unifields/unifielder.go) interface, accept `val.Unifield`, `ptr.UnifieldPtr` and the `gen.Unifield` adapter, do not depend on the `val`/`ptr`/`gen` packages and perform no pooling
 - **15 supported types**: string, integers (`int`, `int8`–`int64`, `uint`, `uint8`–`uint64`), floats (`float32`, `float64`), `error`, and `time.Time`
 - **Flat storage** — one struct, no heap allocation per field (val variant)
 - **Typed deserialization** via `MarshalTo*` methods with descriptive errors on type mismatch
@@ -23,24 +23,30 @@ go get github.com/crypto-bundle/bc-wallet-common-lib-unifields
 
 ### Creating Values
 
-Each factory function takes a typed value as its sole argument. Choose between two variants:
+Pick one of the three implementation packages and use its factory functions — each factory takes a typed value as its sole argument:
 
 ```go
 import (
-    "github.com/crypto-bundle/bc-wallet-common-lib-unifields/pkg/unifields"
     "errors"
     "time"
+
+    "github.com/crypto-bundle/bc-wallet-common-lib-unifields/pkg/unifields/val"
+    "github.com/crypto-bundle/bc-wallet-common-lib-unifields/pkg/unifields/ptr"
+    "github.com/crypto-bundle/bc-wallet-common-lib-unifields/pkg/unifields/gen"
 )
 
-// Zero-allocation path — use unifields package directly, no sub-package import needed
-f1 := unifields.String("alice")
-f2 := unifields.Int("status_code", 200)
-f3 := unifields.Err("error", errors.New("connection refused"))
-f4 := unifields.Time("timestamp", time.Now())
+// Value-based (zero alloc)
+f1 := val.String("alice")
+f2 := val.Int(200)
+f3 := val.Err(errors.New("connection refused"))
+f4 := val.Time(time.Now())
 
-// Pointer-based (one heap alloc per call) — import ptr explicitly
-// import "github.com/crypto-bundle/bc-wallet-common-lib-unifields/pkg/unifields/ptr"
-// p := ptr.Int("user_id", 1234)
+// Pointer-based (one heap alloc per call)
+p1 := ptr.Int(1234)
+
+// Generic-functions-based (compile-time constrained)
+g1 := gen.New(200)
+g2 := gen.Err(errors.New("connection refused"))
 ```
 
 ### Reading values
@@ -64,7 +70,13 @@ err := f3.MarshalToStr(nil)   // ErrDstNil
 
 ### Cloning
 
-`Clone()` returns a shallow copy implementing [Unifielder]. Modifying the original does not affect the clone's stored values (for val types; ptr types share the same underlying pointers since Clone only copies the struct, not heap data).
+`Clone()` returns a shallow copy as `any`. Modifying the original does not affect the clone's stored values (for val types; ptr types share the same underlying pointers since Clone only copies the struct, not heap data). The dynamic type of the result is always the same as the receiver's, and it satisfies the [Unifielder](./pkg/unifields/unifielder.go) interface — assert it back when needed:
+
+```go
+cloned := f2.Clone().(val.Unifield)
+```
+
+The interface declares `Clone() any` (rather than `Clone() Unifielder`) so that the implementations can live in packages that do not import the root package — in Go a method returning the interface type cannot be implemented without importing the interface's package.
 
 ### Generic-functions implementation (`gen`)
 
@@ -90,18 +102,18 @@ var name string
 _ = f4.MarshalToStr(&name)
 ```
 
-The `gen` package also ships an official adapter of `gen.Field` to the [Unifielder](./pkg/unifields/unifielder/common.go)
+The `gen` package also ships an official adapter of `gen.Field` to the [Unifielder](./pkg/unifields/unifielder.go)
 interface, so consumers can store generic-based fields in polymorphic collections without writing
 their own wrappers:
 
 ```go
 fld := gen.Int(42)
-u := gen.NewUnifield(fld)   // implements unifielder.Unifielder
+u := gen.NewUnifield(fld)   // implements unifields.Unifielder
 
 var got int
 _ = u.MarshalToInt(&got)    // 42 — all MarshalTo* methods delegate to the wrapped Field
 
-cloned := u.Clone()         // independent wrapper, shallow-copy semantics like Field.Clone
+cloned := u.Clone().(gen.Unifield) // independent wrapper, shallow-copy semantics like Field.Clone
 ```
 
 Field emptiness can be checked without attempting a read — `gen.Field.IsEmpty()` returns `true`
@@ -113,29 +125,9 @@ if fld.IsEmpty() {
 }
 ```
 
-### Collection — Unifields (legacy)
-
-The `Unifields` type provides an immutable collection wrapper that accepts any [Unifielder] interface, allowing mixed-val/ptr collections. It is deprecated in favor of `UnifielderList`:
-
-```go
-cols := unifields.NewUnifields()
-cols.Add(unifields.String("alice"))   // val.Unifield via Unifielder
-cols.Add(unifields.Int("count", 42))          // val.Unifield via Unifielder
-
-fmt.Println(cols.Len())                       // 2
-items := cols.Items()                         // []Unifielder
-```
-
-Available methods:
-- `NewUnifields()` — creates an empty collection
-- `Add(fld Unifielder)` — adds a cloned Unifielder (supports both val and ptr)
-- `AddAll(flds []Unifielder)` — bulk adds cloned Unifielders
-- `Len()` — returns item count
-- `Items()` — returns read-only copy of stored items
-
 ### Collections — UnifielderStack / UnifielderList (implementation-agnostic)
 
-The [`unifielder`](./pkg/unifields/unifielder/common.go) package provides thread-safe collections that operate purely on
+The root package provides thread-safe collections that operate purely on
 the `Unifielder` interface. They accept any implementation (`val.Unifield`, `ptr.UnifieldPtr`,
 `gen.Unifield`) without depending on the concrete packages, and perform no pooling — removed
 elements become regular GC garbage.
@@ -143,23 +135,23 @@ elements become regular GC garbage.
 ```go
 import (
     "github.com/crypto-bundle/bc-wallet-common-lib-unifields/pkg/unifields"
-    "github.com/crypto-bundle/bc-wallet-common-lib-unifields/pkg/unifields/unifielder"
+    "github.com/crypto-bundle/bc-wallet-common-lib-unifields/pkg/unifields/val"
 )
 
 // Stack (LIFO)
-stack := unifielder.NewUnifielderStack()
-stack.Push(unifields.String("value"))   // val.Unifield via Unifielder
-stack.Push(unifields.Int(200))          // val.Unifield via Unifielder
+stack := unifields.NewUnifielderStack()
+stack.Push(val.String("value"))     // val.Unifield via Unifielder
+stack.Push(val.Int(200))            // val.Unifield via Unifielder
 
-top := stack.Pop()                      // clone of the top element; nil if empty
-all := stack.Flush()                    // clones of all elements, insertion order
+top := stack.Pop()                  // clone of the top element; nil if empty
+all := stack.Flush()                // clones of all elements, insertion order
 
 // List
-list := unifielder.NewUnifielderList()
-list.Add(unifields.String("alice"))
-list.AddAll([]unifielder.Unifielder{unifields.Int(42)})
-list.Merge(otherList)                   // clones each element of the source list
-items := list.Items()                   // copy of the slice (elements not cloned)
+list := unifields.NewUnifielderList()
+list.Add(val.String("alice"))
+list.AddAll([]unifields.Unifielder{val.Int(42)})
+list.Merge(otherList)               // clones each element of the source list
+items := list.Items()               // copy of the slice (elements not cloned)
 ```
 
 Semantics: elements are cloned on save and on Pop/PopN/Flush;
@@ -173,10 +165,6 @@ Available methods:
 - `NewUnifielderStack()` / `NewUnifielderList()` — create empty collections
 - Stack: `Push`, `PushWithClb`, `PushFields`, `PushFieldsWithClb`, `Pop`, `PopField`, `PopN`, `Flush`, `GetTop`, `Peek`, `Clear`, `Len`
 - List: `Add`, `AddWithClb`, `AddAll`, `AddAllWithClb`, `Merge`, `MergeWithClb`, `GetAfter`, `RemoveAfter`, `RemoveBefore`, `Clear`, `Len`, `Items`
-
-**Aliases:** convenience aliases `val.UnifielderStack`, `val.UnifielderList`,
-`unifields.UnifielderStack` and `unifields.UnifielderList` point to the same types, so the
-collections can be discovered and used without importing the `unifielder` sub-package directly.
 
 ## Choosing Between `val`, `ptr` and `gen`
 
@@ -195,7 +183,7 @@ See `.agents/reports/benchmarks_val_unifield.md` for detailed benchmark results.
 
 | Need | Choose |
 |------|--------|
-| Any collection need — polymorphic, thread-safe, no pooling | `unifielder.NewUnifielderStack` / `unifielder.NewUnifielderList` |
+| Any collection need — polymorphic, thread-safe, no pooling | `unifields.NewUnifielderStack` / `unifields.NewUnifielderList` |
 
 There is a single collection implementation pair in the library. Create fields with the
 factories of any implementation (`val.String(...)`, `ptr.Int(...)`, `gen.NewUnifield(gen.New[T])`, ...)
@@ -207,23 +195,18 @@ itself does not satisfy the `Unifielder` interface; it must be wrapped with the 
 ```
 pkg/unifields/
 ├── doc.go                        # Package-level godoc + AI reference
-├── unified_field.go              # Type alias + factory wrappers + UnifielderStack/UnifielderList aliases
-├── unified_fields.go             # Deprecated Unifields collection + Unifielder interface alias
-├── unified_fields_test.go        # Collection tests (polymorphic val/ptr)
-├── unifielder_consistency_test.go # Cross-package consistency tests
-├── unifielder/
-│   ├── common.go                 # Unifielder interface definition
-│   ├── stack.go                  # UnifielderStack — LIFO stack (thread-safe)
-│   ├── stack_test.go             # UnifielderStack unit tests (+ concurrent tests)
-│   ├── stack_benchmark_test.go   # UnifielderStack benchmarks
-│   ├── list.go                   # UnifielderList — ordered list (thread-safe)
-│   ├── list_test.go              # UnifielderList unit tests (+ concurrent tests)
-│   └── list_benchmark_test.go    # UnifielderList benchmarks
+├── unifielder.go                 # Unifielder interface definition + cloneUnifielder helper
+├── stack.go                      # UnifielderStack — LIFO stack (thread-safe)
+├── list.go                       # UnifielderList — ordered list (thread-safe)
+├── unifielder_consistency_test.go # Cross-implementation consistency tests + compile-time assertions
+├── stack_test.go                 # UnifielderStack unit tests (+ concurrent tests)
+├── stack_benchmark_test.go       # UnifielderStack benchmarks
+├── list_test.go                  # UnifielderList unit tests (+ concurrent tests)
+├── list_benchmark_test.go        # UnifielderList benchmarks
 ├─️ val/
 │   ├── unified_field.go          # Unifield struct, factories, Clone(), MarshalTo*
 │   ├── unified_field_test.go     # Val unit tests
-│   ├── unified_field_benchmark_test.go   # Benchmarks (factory, clone, marshal)
-│   └── aliases.go                        # Aliases for unifielder.UnifielderStack / UnifielderList
+│   └── unified_field_benchmark_test.go   # Benchmarks (factory, clone, marshal)
 └─️ ptr/
 │   ├── unified_field_ptr.go          # UnifieldPtr struct, factories, Clone(), MarshalTo*
 │   ├── unified_field_ptr_test.go     # Ptr unit tests
@@ -237,36 +220,25 @@ pkg/unifields/
     └── unifield_benchmark_test.go    # Adapter benchmarks
 ```
 
+The `val`, `ptr` and `gen` packages are fully independent leaf packages: none of them imports
+the root `unifields` package (or any sibling). The root package defines the interface and the
+collections; its tests import the children to verify structural interface satisfaction.
+
 ### Import paths
 
 | Package | Path |
 |---------|------|
-| Parent collection + wrappers | `github.com/crypto-bundle/bc-wallet-common-lib-unifields/pkg/unifields` |
-| Interface | `github.com/crypto-bundle/bc-wallet-common-lib-unifields/pkg/unifields/unifielder` |
+| Interface + collections | `github.com/crypto-bundle/bc-wallet-common-lib-unifields/pkg/unifields` |
 | Value-based | `github.com/crypto-bundle/bc-wallet-common-lib-unifields/pkg/unifields/val` |
 | Pointer-based | `github.com/crypto-bundle/bc-wallet-common-lib-unifields/pkg/unifields/ptr` |
 | Generic-functions-based | `github.com/crypto-bundle/bc-wallet-common-lib-unifields/pkg/unifields/gen` |
-
-### Wrapper functions (no `val/` import needed)
-
-For everyday usage, all 15 factory functions are available from the parent `unifields` package:
-
-```go
-import "github.com/crypto-bundle/bc-wallet-common-lib-unifields/pkg/unifields"
-
-f := unifields.String("value")   // delegates to val.String()
-g := unifields.Int(42)       // delegates to val.Int()
-h := unifields.Err("err", someErr)      // delegates to val.Err()
-```
-
-A type alias `Unifield = val.Unifield` is defined at the parent level so consumers can use the `Unifield` type name without importing `val/`. This eliminates boilerplate: instead of `import ".../val"` just to call `val.String()`, you write `unifields.String()`.
 
 ## Supported types
 
 `val.Unifield` and `ptr.UnifieldPtr` support identical APIs for the same 15 types. `gen.Field`
 covers the same matrix with `gen.New[T]` / `gen.MarshalTo[T]` plus typed wrappers. Collections
 have no typed adders/pushers — create fields with a factory and pass them to
-[`UnifielderStack.Push`](./pkg/unifields/unifielder/stack.go) / [`UnifielderList.Add`](./pkg/unifields/unifielder/list.go).
+[`UnifielderStack.Push`](./pkg/unifields/stack.go) / [`UnifielderList.Add`](./pkg/unifields/list.go).
 
 | Type | Factory (val/ptr) | Read method |
 |------|--------------------|-------------|
@@ -293,29 +265,13 @@ The generic implementation (`gen`) supports the same type matrix with two entry 
 Every `MarshalTo*` method follows a three-check pattern:
 
 1. Nil destination pointer → returns `ErrDstNil`
-2. No value stored (empty/uninitialized) → returns `ErrEmptyUnifield`
+2. No value stored (empty/uninitialized) → returns `ErrEmptyUnifield` (val/ptr) or `ErrEmptyField` (gen)
 3. Type mismatch → returns formatted `%w` error wrapping `ErrTypeMismatch`
 
 Cross-type-compatible methods accept ranges of types sharing the same backing field:
 - `MarshalToInt` / `MarshalToInt64` accept any signed integer type
 - `MarshalToUint` / `MarshalToUint64` accept any unsigned integer type
 - `MarshalToFloat32` / `MarshalToFloat64` accept either (they share `f64` backing field)
-
-## Deprecated — Unifields
-
-The legacy `Unifields` type remains in the codebase for backward compatibility but is deprecated
-in favor of `unifielder.UnifielderList`. Migrate your code at convenience:
-
-```go
-// Old (still works):
-cols := unifields.NewUnifields()
-cols.Add(unifields.String("value"))
-
-// New (recommended):
-list := unifielder.NewUnifielderList()
-list.Add(unifields.String("value"))
-list.Merge(otherList)        // list manipulation
-```
 
 ## License
 

@@ -6,49 +6,62 @@
 
 ## Package overview
 
-This repo contains **five** packages under `pkg/unifields/`:
+This repo contains **four** packages under `pkg/unifields/`:
 
 | Package | Variant | Storage pattern | Per-field alloc | Struct size | Interface |
 |---------|---------|----------------|-----------------|-------------|-----------|
-| `unifields` | Collection + wrappers | Slice of `Unifielder` | N/A | ~16 bytes (slice header) | Holds `Unifielder` items |
-| `unifielder` | Shared interface + collections | Slice of `Unifielder` | N/A | N/A | Defines `Unifielder`; collections hold `Unifielder` items |
+| `unifields` (root) | Shared interface + collections | Slice of `Unifielder` | N/A | N/A | Defines `Unifielder`; collections hold `Unifielder` items |
 | `val` | Value-based | Flat value fields | Zero | ~56 bytes | Implements `Unifielder` |
 | `ptr` | Pointer-based | Pointer fields | One alloc per factory | ~80 bytes | Implements `Unifielder` |
 | `gen` | Generic-functions-based | Single `any` value, generic access | 0–1 (interface boxing) | ~16 bytes | Implements `Unifielder` via `gen.Unifield` adapter |
 
-**Quick access:** Consumers can use factory functions directly from `pkg/unifields/` without importing sub-packages: `unifields.String(...)`, `unifields.Int(...)`, etc. These wrap `val.` internally for zero-allocation usage. Both `val.Unifield` and `ptr.UnifieldPtr` share the same 15 supported types and identical API conventions. Use `val` for zero-allocation hot paths; use `ptr` when pointer identity or deferred binding is needed.
+**Dependency rule (hard invariant):** `val`, `ptr` and `gen` are independent
+"pick-and-choose" packages — not a single file in them imports the root `unifields`
+package (nor any sibling package), in code or in tests. The root package defines the
+`Unifielder` interface and the collections; it does not import the children either —
+only the root tests do (see `unifielder_consistency_test.go`), which is where
+compile-time interface satisfaction is asserted. Satisfaction is structural
+(implicit), never via an import.
 
-For collections, use the thread-safe collections of the `unifielder` package — `UnifielderStack` (LIFO) and `UnifielderList` (ordered list). They are the only collections of the library and operate purely on the `Unifielder` interface without depending on the `val`/`ptr`/`gen` packages and without pooling behavior. Create fields with any factory (`val.String(...)`, `ptr.Int(...)`, `gen.NewUnifield(gen.New[T])`, ...) and pass them to `Push`/`Add` — collections do not provide typed pushers/adders (`gen.Field` itself does not satisfy `Unifielder`; wrap it with the `gen.Unifield` adapter). The legacy `Unifields` type remains for backward compatibility but is deprecated in favor of `UnifielderList`. Convenience aliases exist in `val` (`val.UnifielderStack`, `val.UnifielderList`) and in the parent `unifields` package (`unifields.UnifielderStack`, `unifields.UnifielderList`).
+**Quick access:** pick an implementation package and use its factories directly:
+`val.String(...)`, `val.Int(...)`, `ptr.Int(...)`, `gen.New[T]`, ... Both `val.Unifield`
+and `ptr.UnifieldPtr` share the same 15 supported types and identical API conventions.
+Use `val` for zero-allocation hot paths; use `ptr` when pointer identity or deferred
+binding is needed; use `gen` for compile-time type safety.
+
+For collections, use the thread-safe collections of the root package —
+`UnifielderStack` (LIFO) and `UnifielderList` (ordered list). They are the only
+collections of the library and operate purely on the `Unifielder` interface without
+depending on the `val`/`ptr`/`gen` packages and without pooling behavior. Create
+fields with any factory (`val.String(...)`, `ptr.Int(...)`,
+`gen.NewUnifield(gen.New[T])`, ...) and pass them to `Push`/`Add` — collections do
+not provide typed pushers/adders (`gen.Field` itself does not satisfy `Unifielder`;
+wrap it with the `gen.Unifield` adapter).
 
 ### File layout
 
 ```text
 pkg/unifields/
 ├── doc.go                        # Package-level godoc + AI reference
-├── unified_field.go              # Type alias (Unifield = val.Unifield) + 15 factory wrappers + UnifielderStack/UnifielderList aliases
-├── unified_fields.go             # Deprecated Unifields collection + Unifielder interface alias
-├── unified_fields_test.go        # Collection tests (polymorphic val/ptr)
-├── unifielder_consistency_test.go # Cross-package consistency tests
-├── unifielder/
-│   ├── common.go                 # Unifielder interface definition
-│   ├── stack.go                  # UnifielderStack — impl-agnostic LIFO stack (thread-safe, no pooling)
-│   ├── stack_test.go             # UnifielderStack unit tests (+ concurrent tests)
-│   ├── stack_benchmark_test.go   # UnifielderStack benchmarks
-│   ├── list.go                   # UnifielderList — impl-agnostic ordered list (thread-safe, no pooling)
-│   ├── list_test.go              # UnifielderList unit tests (+ concurrent tests)
-│   └── list_benchmark_test.go    # UnifielderList benchmarks
+├── unifielder.go                 # Unifielder interface definition + cloneUnifielder helper
+├── stack.go                      # UnifielderStack — impl-agnostic LIFO stack (thread-safe, no pooling)
+├── list.go                       # UnifielderList — impl-agnostic ordered list (thread-safe, no pooling)
+├── unifielder_consistency_test.go # Cross-implementation consistency tests + compile-time interface assertions
+├── stack_test.go                 # UnifielderStack unit tests (+ concurrent tests)
+├── stack_benchmark_test.go       # UnifielderStack benchmarks
+├── list_test.go                  # UnifielderList unit tests (+ concurrent tests)
+└── list_benchmark_test.go        # UnifielderList benchmarks
 └─️ val/
     ├── unified_field.go          # Unifield struct, factories, Clone(), MarshalTo*
     ├── unified_field_test.go     # Val unit tests
-    ├─️ unified_field_benchmark_test.go # Benchmarks (factory, clone, marshal)
-    └── aliases.go                # Aliases for unifielder.UnifielderStack / unifielder.UnifielderList
+    └─️ unified_field_benchmark_test.go # Benchmarks (factory, clone, marshal)
 └─️ ptr/
     ├── unified_field_ptr.go      # UnifieldPtr struct, factories, Clone(), MarshalTo*
     ├── unified_field_ptr_test.go # Ptr unit tests
     ├─️ unified_field_ptr_benchmark_test.go # Ptr benchmarks
 └─️ gen/
     ├── field.go                  # Field struct, Value constraint, generic factories/readers, IsEmpty
-    ├── unifield.go               # Unifield adapter to unifielder.Unifielder (NewUnifield, Clone, Field, MarshalTo*)
+    ├── unifield.go               # Unifield adapter to unifields.Unifielder (NewUnifield, Clone, Field, MarshalTo*)
     ├── field_test.go             # Field unit tests
     ├── unifield_test.go          # Unifield adapter unit tests (typed reads, clone, empty/nil-dst)
     ├── field_benchmark_test.go   # Field benchmarks
@@ -90,7 +103,7 @@ Each exported method delegates to a private `*NoLock` variant that assumes the c
 already holds the appropriate lock. Never call a `*NoLock` method without holding the lock —
 this prevents deadlocks from recursive lock acquisition.
 
-#### Public/private locking matrix (unifielder.UnifielderStack / unifielder.UnifielderList)
+#### Public/private locking matrix (unifields.UnifielderStack / unifields.UnifielderList)
 
 The collections follow the exported/`*NoLock` delegation pattern:
 
@@ -108,9 +121,12 @@ Key properties of the collections:
   regular GC garbage.
 - **Nil-callback strategy via nil checks.** The no-lock helpers guard with `if clb != nil`;
   plain `Push`/`PushFields`/`Add`/`Merge` wrappers pass `nil`. There is no `nopeCallback`
-  package-level func in the `unifielder` package.
-- **No imports of `val`/`ptr`/`gen`** — the package depends only on the interface defined in
-  `common.go`.
+  package-level func in the root package.
+- **No imports of `val`/`ptr`/`gen`** — the root package depends only on the interface
+  defined in `unifielder.go`.
+- **Cloning goes through `cloneUnifielder`** — a helper that type-asserts `fld.Clone()` back
+  to `Unifielder` and falls back to the original field if a custom implementation violates
+  the Clone contract (see the interface abstraction section below).
 - `Flush` returns clones of all elements in insertion order (oldest first); `GetTop`/`Peek`
   (stack) and `GetAfter`/`Items` (list) return stored elements WITHOUT cloning (caller must
   not mutate them). `Merge`/`MergeWithClb` read the source under the source's own `RLock` —
@@ -122,7 +138,6 @@ Key properties of the collections:
 Each `val.Unifield` uses ONE struct with separate value fields:
 ```go
 type Unifield struct {
-    * removed: key field deleted by Plan-009
     err   error       // error value (interface)
     tm    time.Time   // time value
     str   string      // string value
@@ -138,14 +153,13 @@ Only one data field is active at a time; `type_` indicates which one. This zeroe
 Each `ptr.UnifieldPtr` stores pointers to typed values:
 ```go
 type UnifieldPtr struct { //nolint:govet // alignment constrained by string+error+5*pointer types
-    * removed: key field deleted by Plan-009
     errP  error      // error value stored directly (not as pointer)
     i64P  *int64     // pointer to signed int value (nil if not set)
     u64P  *uint64    // pointer to unsigned int value (nil if not set)
     f64P  *float64   // pointer to float value (nil if not set)
     tmP   *time.Time // pointer to time.Time value (nil if not set)
     strP  *string    // pointer to string value (nil if not set)
-    type_ valueType   // discriminator tag
+    type_ valueType  // discriminator tag
 }
 ```
 Field layout totals ~80 bytes. Due to alignment constraints with string header (16B) and error interface (16B), rearranging fields would break intentional grouping.
@@ -168,13 +182,14 @@ type Field struct {
 - Exact canonical types only: the constraint uses exact types (no `~` terms), so derived types are rejected at compile time and readers can rely on canonical storage.
 - `error` support: `gen.Err(val error)` + `Field.MarshalToError` — kept outside the constraint by design. `gen.Err(nil)` produces an empty Field.
 - `sync.Pool` reuse of factory scratch structs: `gen.New[T]`/`gen.Err` obtain the scratch `Field` from a package-level pool, fill it and return it before the call completes; the interface boxing of the stored value is unchanged (0–1 alloc per factory by design). Pool instances never leave the package.
-- `Clone()` returns the concrete `Field` (not `Unifielder`): gen collections are homogeneous, so no interface return is needed. Consumers that need the abstract type use the `gen.Unifield` adapter (`gen.NewUnifield`).
+- `gen.Field.Clone()` returns the concrete `Field` (not `any` at the Field level): gen collections are homogeneous, so no interface return is needed. The `gen.Unifield` adapter converts it to `any` per the `Unifielder` contract.
 
 ### Interface abstraction (`Unifielder`)
-The shared [Unifielder](./unifielder/common.go) interface enables polymorphic collection storage:
+The shared `Unifielder` interface (root package, `unifielder.go`) enables polymorphic
+collection storage:
 ```go
 type Unifielder interface {
-    Clone() Unifielder
+    Clone() any
 
     MarshalToStr(dst *string) error
     MarshalToInt(dst *int) error
@@ -193,11 +208,22 @@ type Unifielder interface {
     MarshalToTime(dst *time.Time) error
 }
 ```
-All three implementations satisfy this interface: `val.Unifield` and `ptr.UnifieldPtr` directly, and the generic `gen.Field` through the `gen.Unifield` adapter (`gen.NewUnifield`). The return type `Unifielder` allows heterogeneous collections (`[]Unifielder`) without type parameters. See `.agents/plans/003_unifield_val_refactor_plan.md` for architectural rationale.
+All three implementations satisfy this interface: `val.Unifield` and `ptr.UnifieldPtr`
+directly, and the generic `gen.Field` through the `gen.Unifield` adapter (`gen.NewUnifield`).
+
+**Why `Clone() any` and not `Clone() Unifielder`:** in Go a method returning the interface
+type cannot be implemented without importing the interface's package. Declaring
+`Clone() Unifielder` would force `val`/`ptr`/`gen` to import the root package, destroying
+their independence (see the dependency rule above). The signature is therefore `Clone() any`
+with a fixed contract: *Clone returns a new value of the same dynamic type that satisfies
+Unifielder*. The root collections rely on the contract through `cloneUnifielder`; consumers
+assert back to the concrete type (`f.Clone().(val.Unifield)`). Compile-time satisfaction is
+asserted in the root test package only (`unifielder_consistency_test.go`), where importing
+the children is allowed.
 
 ### UnifielderList design conventions
 
-[`UnifielderList`](./pkg/unifields/unifielder/list.go) is the ordered-list collection with
+[`UnifielderList`](./pkg/unifields/list.go) is the ordered-list collection with
 list-manipulation capabilities. It wraps `[]Unifielder` and provides structured list
 operations:
 
@@ -224,37 +250,13 @@ operations:
 
 ### Immutability guarantees
 - `Clone()` returns a copy — all fields copied by Go pass-by-value semantics (val); pointers themselves are copied (ptr)
-- Collection `Add()` auto-clones input before appending
+- Collection `Add()` auto-clones input before appending (via `cloneUnifielder`)
 - External mutation of returned Unifield does NOT affect collection contents
 - `AddAll(s []Unifielder)` pre-allocates cloned slice to avoid reallocation
 - `Merge()` clones each source item individually, matching `Add()` invariant
 
 ### Float cross-type compatibility
 Both `MarshalToFloat32` and `MarshalToFloat64` accept **either** `valueFloat32` OR `valueFloat64` since they share the same `f64` backing field. Narrowing/widening is implicit.
-
-### Wrapper factory functions (parent `unifields` package)
-
-The parent `unifields` package exposes 15 wrapper factory functions that delegate to `val`. Consumers do not need to import `val/` for normal usage:
-
-```go
-import "github.com/crypto-bundle/bc-wallet-common-lib-unifields/pkg/unifields"
-
-// All work through the parent package — no val/ import needed
-f := unifields.String("value")   // delegates to val.String()
-g := unifields.Int("counter", 42)       // delegates to val.Int()
-h := unifields.Err("err", someErr)      // delegates to val.Err()
-```
-
-A type alias `Unifield = val.Unifield` is defined at the parent level so consumers can use the `Unifield` type name without importing `val/`.
-
-#### Factory wrapper template (parent unifields package)
-
-```go
-func TypeName(val <Type>) Unifield { // Unifield is aliased to val.Unifield
-    return valpkg.TypeName(val)
-}
-```
-Single-line delegation. Zero runtime overhead — compiler inlines these calls.
 
 ### Pointer-based variant (`unifields/ptr` sub-package)
 
@@ -304,7 +306,7 @@ func (u UnifieldPtr) MarshalTo<DstType>(dst *DstType) error {
 
 #### Test patterns (ptr)
 
-In addition to positive, type-mismatch, nil-dst, and zero-value tests, ptr tests must cover empty UnifieldPtr access errors (calling any MarshalTo on `{}` should return `ErrEmptyUnifield`). Clone separation tests verify that cloned structs have independent `type_` field. Note that `Clone()` returns `Unifielder` interface — type assertions in tests must handle the interface-to-concrete cast.
+In addition to positive, type-mismatch, nil-dst, and zero-value tests, ptr tests must cover empty UnifieldPtr access errors (calling any MarshalTo on `{}` should return `ErrEmptyUnifield`). Clone separation tests verify that cloned structs have independent `type_` field. Note that `Clone()` returns `any` — type assertions in tests must handle the any-to-concrete cast.
 
 ## Build & test commands
 
@@ -329,13 +331,18 @@ func TypeName(val <Type>) Unifield {
 ```
 Return plain struct literal. No nil checks — invalid inputs produce zero-value Unifield (documented behavior).
 
-### Clone method template (both)
+### Clone method template (all implementations)
 ```go
-func (u Unifield) Clone() unifielder.Unifielder { //nolint:ireturn // intentionally returns interface for polymorphic collections
+func (u Unifield) Clone() any {
     return u
 }
 ```
-`Clone()` returns `Unifielder` interface — this is intentional design for polymorphic collections. The `//nolint:ireturn` comment suppresses the linter warning since returning an interface is the core abstraction mechanism.
+`Clone()` returns `any` — NOT the `Unifielder` interface. The contract (documented on the
+interface) requires the returned value to have the same dynamic type as the receiver and to
+satisfy `unifields.Unifielder`; the `any` signature is what keeps the implementation
+packages free of root-package imports. Do NOT add compile-time `var _ unifields.Unifielder = ...`
+assertions inside `val`/`ptr`/`gen` — they would require the forbidden import. Such
+assertions live in the root test package instead.
 
 ### MarshalTo method template (val)
 ```go
@@ -356,17 +363,21 @@ func (u Unifield) MarshalTo<Type>(dst *<Type>) error {
 Group tests by target file:
 - `val/unified_field_test.go`: factory + Clone + MarshalTo + error cases (same coverage as ptr)
 - `ptr/unified_field_ptr_test.go`: factory + Clone + MarshalTo + empty access + error cases
-- `unified_fields_test.go`: NewUnifields, Add, AddAll, polymorphic val/ptr, ItemsReadOnly
+- `unifielder_consistency_test.go` (root): cross-implementation consistency of the typed
+  read contract, Clone contract assertions, and compile-time `var _ Unifielder = ...`
+  satisfaction checks for all three implementations
 
 Each supported type needs: positive test, type-mismatch negative, nil-dst negative, zero-value test.
 
-For Clone assertions after `Clone()`, note that the method returns `Unifielder` interface — tests should use either value assertion `(Unifield)` or check results via `MarshalTo*` methods rather than direct field access across package boundaries. Add `//nolint:forcetypeassert` when asserting concrete types from `Clone()` return values.
+For Clone assertions after `Clone()`, note that the method returns `any` — tests should use
+either a type assertion (`c.(Unifield)`) or check results via `MarshalTo*` methods rather
+than direct field access across package boundaries.
 
 ### Linter exclusions (version 2 config)
 See `.golangci.yml` for full rules. Key exclusions:
-- `_test\.go` → cyclop, exhaustruct_v5, err113, funlen, gocognit, gocritic, goconst, nlreturn, paralleltest, govet, wsl_v5
-- `unified_field\.go`, `unified_field_ptr\.go` → cyclop, exhaustruct_v5, goheader, gosec, nlreturn, ireturn, wsl_v5
-- `unified_fields\.go` → cyclop, exhaustruct_v5, gosec, nlreturn, wsl_v5
+- `_test\.go` → cyclop, exhaustruct_v5, err113, funlen, gocognit, gocritic, goconst, nlreturn, paralleltest, govet, wsl_v5, forcetypeassert, varnamelen
+- `unified_field\.go` → cyclop, exhaustruct_v5, gosec, forcetypeassert
+- `unified_field_ptr\.go` → cyclop, exhaustruct_v5, gosec
 - `doc\.go` → goheader, gci
 - Source lines starting with `* ` → lll (long lines in comments)
 
