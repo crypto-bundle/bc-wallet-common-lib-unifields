@@ -1,5 +1,14 @@
 # Change Log
 
+## [v0.0.14] — 2026-12-22
+
+### Added
+- `gen.FieldStack`: callback support matching the list implementations — `PushWithClb` (per-item callback before clone/append, aborts on error) and `PushFieldsWithClb` (bulk push with a per-item callback, all-or-nothing via an intermediate clone buffer). A nil callback is a no-op.
+- Unit tests for the stack callback methods (success, early abort, all-or-nothing, empty/nil input, nil callback, LIFO ordering) and benchmarks measuring the callback overhead for single and bulk pushes in both `gen` and `val` implementations.
+
+### Changed
+- `val.UnifieldStack`: `PushWithClb`, `PushFieldsWithClb` and all typed `Push<Type>WithClb` methods now treat a nil callback as a no-op (the field is pushed without validation) instead of panicking — aligned with the documented no-op behaviour and the `gen` stack semantics.
+
 ## [v0.0.13] — 2026-12-22
 
 ### Added

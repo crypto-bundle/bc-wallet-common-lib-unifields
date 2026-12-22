@@ -106,3 +106,69 @@ func BenchmarkStackFlush(b *testing.B) {
 		}
 	}
 }
+
+// BenchmarkStackPushWithClb measures single-element push throughput with a no-op callback.
+func BenchmarkStackPushWithClb(b *testing.B) {
+	fld := gen.Int(42)
+	stack := gen.NewFieldStack()
+	clb := func(field gen.Field) error { return nil }
+
+	b.ReportAllocs()
+	for range b.N {
+		if err := stack.PushWithClb(fld, clb); err != nil {
+			b.Fatal(err)
+		}
+		_ = stack.Pop()
+	}
+}
+
+// BenchmarkStackPushWithClbNilCallback measures single-element push throughput with a nil callback.
+func BenchmarkStackPushWithClbNilCallback(b *testing.B) {
+	fld := gen.Int(42)
+	stack := gen.NewFieldStack()
+
+	b.ReportAllocs()
+	for range b.N {
+		if err := stack.PushWithClb(fld, nil); err != nil {
+			b.Fatal(err)
+		}
+		_ = stack.Pop()
+	}
+}
+
+// BenchmarkStackPushFieldsWithClb measures bulk push throughput with a no-op callback.
+func BenchmarkStackPushFieldsWithClb(b *testing.B) {
+	fields := make([]gen.Field, 1000)
+	for i := range fields {
+		fields[i] = gen.Int(i)
+	}
+
+	stack := gen.NewFieldStack()
+	clb := func(field gen.Field) error { return nil }
+
+	b.ReportAllocs()
+	for range b.N {
+		if err := stack.PushFieldsWithClb(fields, clb); err != nil {
+			b.Fatal(err)
+		}
+		stack.Clear()
+	}
+}
+
+// BenchmarkStackPushFieldsWithClbNilCallback measures bulk push throughput with a nil callback.
+func BenchmarkStackPushFieldsWithClbNilCallback(b *testing.B) {
+	fields := make([]gen.Field, 1000)
+	for i := range fields {
+		fields[i] = gen.Int(i)
+	}
+
+	stack := gen.NewFieldStack()
+
+	b.ReportAllocs()
+	for range b.N {
+		if err := stack.PushFieldsWithClb(fields, nil); err != nil {
+			b.Fatal(err)
+		}
+		stack.Clear()
+	}
+}
