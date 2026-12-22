@@ -198,3 +198,27 @@ func BenchmarkPushFieldsWithClb_BigSlice(b *testing.B) {
 		_ = s.Len()
 	}
 }
+
+func BenchmarkPushWithClb_nopeCallback(b *testing.B) {
+	b.ReportAllocs()
+	fld := Int(42)
+	for range b.N {
+		s := NewUnifieldStack()
+		if err := s.PushWithClb(fld, nopeCallback); err != nil {
+			b.Fatal(err)
+		}
+		_ = s.Len()
+	}
+}
+
+func BenchmarkPushWithClb_NilCallback(b *testing.B) {
+	b.ReportAllocs()
+	fld := Int(42)
+	for range b.N {
+		s := NewUnifieldStack()
+		if err := s.PushWithClb(fld, nil); err != nil {
+			b.Fatal(err)
+		}
+		_ = s.Len()
+	}
+}

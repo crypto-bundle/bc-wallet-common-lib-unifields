@@ -598,3 +598,220 @@ func TestPushFields_noopViaNopeCallback(t *testing.T) {
 		t.Fatalf("expected Len() == 3, got %d", stack.Len())
 	}
 }
+
+// --- PushWithClb tests ---
+
+func TestPushWithClb_Normal(t *testing.T) {
+	t.Parallel()
+
+	stack := NewUnifieldStack()
+
+	called := 0
+	err := stack.PushWithClb(Int(42), func(field unifielder.Unifielder) error {
+		called++
+
+		u, ok := field.(Unifield)
+		if !ok {
+			t.Errorf("callback: expected val.Unifield, got %T", field)
+			return nil
+		}
+
+		var got int
+		if readErr := u.MarshalToInt(&got); readErr != nil {
+			t.Errorf("callback: MarshalToInt failed: %v", readErr)
+			return nil
+		}
+
+		if got != 42 {
+			t.Errorf("callback: got %d, want 42", got)
+		}
+
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	if called != 1 {
+		t.Fatalf("expected clb called once, got %d", called)
+	}
+
+	if stack.Len() != 1 {
+		t.Fatalf("expected Len() == 1, got %d", stack.Len())
+	}
+
+	popped := stack.Pop()
+	if popped == nil {
+		t.Fatal("expected non-nil Pop result")
+	}
+
+	var got int
+	if err := popped.(Unifield).MarshalToInt(&got); err != nil {
+		t.Fatalf("MarshalToInt failed: %v", err)
+	}
+
+	if got != 42 {
+		t.Errorf("got %d, want 42", got)
+	}
+}
+
+func TestPushWithClb_AbortOnError(t *testing.T) {
+	t.Parallel()
+
+	stack := NewUnifieldStack()
+	stack.Push(Int(1))
+
+	err := stack.PushWithClb(Int(2), func(field unifielder.Unifielder) error {
+		return ErrTypeMismatch
+	})
+	if err == nil {
+		t.Fatal("expected error from PushWithClb")
+	}
+
+	// Early abort — nothing appended.
+	if stack.Len() != 1 {
+		t.Errorf("expected Len() == 1 after aborted push, got %d", stack.Len())
+	}
+
+	popped := stack.Pop()
+	var got int
+	if readErr := popped.(Unifield).MarshalToInt(&got); readErr != nil {
+		t.Fatalf("MarshalToInt failed: %v", readErr)
+	}
+
+	if got != 1 {
+		t.Errorf("got %d, want 1", got)
+	}
+}
+
+func TestPushWithClb_NilCallback(t *testing.T) {
+	t.Parallel()
+
+	stack := NewUnifieldStack()
+
+	// Nil callback is a no-op — the field is pushed without validation.
+	if err := stack.PushWithClb(Int(7), nil); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	if stack.Len() != 1 {
+		t.Fatalf("expected Len() == 1, got %d", stack.Len())
+	}
+
+	popped := stack.Pop()
+	var got int
+	if err := popped.(Unifield).MarshalToInt(&got); err != nil {
+		t.Fatalf("MarshalToInt failed: %v", err)
+	}
+
+	if got != 7 {
+		t.Errorf("got %d, want 7", got)
+	}
+}
+
+// --- PushFieldsWithClb nil callback parity ---
+
+func TestPushFieldsWithClb_NilCallback(t *testing.T) {
+	t.Parallel()
+
+	stack := NewUnifieldStack()
+
+	// Nil callback is a no-op — the fields are pushed without validation.
+	err := stack.PushFieldsWithClb([]unifielder.Unifielder{Int(1), Int(2)}, nil)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	if stack.Len() != 2 {
+		t.Fatalf("expected Len() == 2, got %d", stack.Len())
+	}
+}
+
+// --- Typed pushers with callback ---
+
+func TestPushIntWithClb_Normal(t *testing.T) {
+	t.Parallel()
+
+	stack := NewUnifieldStack()
+
+	err := stack.PushIntWithClb(100, func(field unifielder.Unifielder) error {
+		var got int
+		if readErr := field.(Unifield).MarshalToInt(&got); readErr != nil {
+			t.Errorf("callback: MarshalToInt failed: %v", readErr)
+			return nil
+		}
+
+		if got != 100 {
+			t.Errorf("callback: got %d, want 100", got)
+		}
+
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	if stack.Len() != 1 {
+		t.Fatalf("expected Len() == 1, got %d", stack.Len())
+	}
+
+	popped := stack.Pop()
+	var got int
+	if err := popped.(Unifield).MarshalToInt(&got); err != nil {
+		t.Fatalf("MarshalToInt failed: %v", err)
+	}
+
+	if got != 100 {
+		t.Errorf("got %d, want 100", got)
+	}
+}
+
+func TestPushIntWithClb_AbortOnError(t *testing.T) {
+	t.Parallel()
+
+	stack := NewUnifieldStack()
+
+	err := stack.PushIntWithClb(100, func(field unifielder.Unifielder) error {
+		return ErrTypeMismatch
+	})
+	if err == nil {
+		t.Fatal("expected error from PushIntWithClb")
+	}
+
+	if stack.Len() != 0 {
+		t.Errorf("expected empty stack after aborted push, got %d", stack.Len())
+	}
+}
+
+func TestPushStrWithClb_Normal(t *testing.T) {
+	t.Parallel()
+
+	stack := NewUnifieldStack()
+
+	err := stack.PushStrWithClb("hello", func(field unifielder.Unifielder) error {
+		var got string
+		if readErr := field.(Unifield).MarshalToStr(&got); readErr != nil {
+			t.Errorf("callback: MarshalToStr failed: %v", readErr)
+			return nil
+		}
+
+		if got != "hello" {
+			t.Errorf("callback: got %q, want hello", got)
+		}
+
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	popped := stack.Pop()
+	var got string
+	if err := popped.(Unifield).MarshalToStr(&got); err != nil {
+		t.Fatalf("MarshalToStr failed: %v", err)
+	}
+
+	if got != "hello" {
+		t.Errorf("got %q, want hello", got)
+	}
+}

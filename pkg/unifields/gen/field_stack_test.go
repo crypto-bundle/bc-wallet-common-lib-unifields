@@ -270,3 +270,238 @@ func TestStackConcurrentAccess(t *testing.T) {
 		t.Errorf("expected empty stack after concurrent access, got len=%d", stack.Len())
 	}
 }
+
+func TestStackPushWithClb(t *testing.T) {
+	t.Parallel()
+
+	stack := gen.NewFieldStack()
+
+	calls := 0
+	err := stack.PushWithClb(gen.Int(42), func(field gen.Field) error {
+		calls++
+
+		var got int
+		if err := field.MarshalToInt(&got); err != nil {
+			t.Errorf("callback: MarshalToInt failed: %v", err)
+		}
+
+		if got != 42 {
+			t.Errorf("callback: got %d, want 42", got)
+		}
+
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("PushWithClb failed: %v", err)
+	}
+
+	if calls != 1 {
+		t.Errorf("expected callback to be called once, got %d", calls)
+	}
+
+	if stack.Len() != 1 {
+		t.Fatalf("expected len=1, got %d", stack.Len())
+	}
+
+	popped := stack.Pop()
+
+	var got int
+	if err := popped.MarshalToInt(&got); err != nil {
+		t.Fatalf("Pop: MarshalToInt failed: %v", err)
+	}
+
+	if got != 42 {
+		t.Errorf("Pop: got %d, want 42", got)
+	}
+}
+
+func TestStackPushWithClbAbort(t *testing.T) {
+	t.Parallel()
+
+	stack := gen.NewFieldStack()
+	stack.Push(gen.Int(1))
+
+	wantErr := errors.New("rejected")
+	err := stack.PushWithClb(gen.Int(2), func(field gen.Field) error {
+		return wantErr
+	})
+	if !errors.Is(err, wantErr) {
+		t.Fatalf("expected callback error, got %v", err)
+	}
+
+	// Early abort — nothing appended.
+	if stack.Len() != 1 {
+		t.Errorf("expected len=1 after aborted push, got %d", stack.Len())
+	}
+
+	popped := stack.Pop()
+
+	var got int
+	if err := popped.MarshalToInt(&got); err != nil {
+		t.Fatalf("Pop: MarshalToInt failed: %v", err)
+	}
+
+	if got != 1 {
+		t.Errorf("Pop: got %d, want 1", got)
+	}
+}
+
+func TestStackPushWithClbNilCallback(t *testing.T) {
+	t.Parallel()
+
+	stack := gen.NewFieldStack()
+
+	if err := stack.PushWithClb(gen.Int(7), nil); err != nil {
+		t.Fatalf("PushWithClb with nil callback failed: %v", err)
+	}
+
+	if stack.Len() != 1 {
+		t.Fatalf("expected len=1, got %d", stack.Len())
+	}
+
+	popped := stack.Pop()
+
+	var got int
+	if err := popped.MarshalToInt(&got); err != nil {
+		t.Fatalf("Pop: MarshalToInt failed: %v", err)
+	}
+
+	if got != 7 {
+		t.Errorf("Pop: got %d, want 7", got)
+	}
+}
+
+func TestStackPushFieldsWithClb(t *testing.T) {
+	t.Parallel()
+
+	stack := gen.NewFieldStack()
+
+	var seen []int
+	err := stack.PushFieldsWithClb([]gen.Field{gen.Int(1), gen.Int(2), gen.Int(3)},
+		func(field gen.Field) error {
+			var got int
+			if err := field.MarshalToInt(&got); err != nil {
+				t.Errorf("callback: MarshalToInt failed: %v", err)
+			}
+
+			seen = append(seen, got)
+
+			return nil
+		})
+	if err != nil {
+		t.Fatalf("PushFieldsWithClb failed: %v", err)
+	}
+
+	// Callback invoked per item in input order (bottom-to-top).
+	if len(seen) != 3 || seen[0] != 1 || seen[1] != 2 || seen[2] != 3 {
+		t.Errorf("callback saw %v, want [1 2 3]", seen)
+	}
+
+	if stack.Len() != 3 {
+		t.Fatalf("expected len=3, got %d", stack.Len())
+	}
+
+	// LIFO order on Pop.
+	popped := stack.Pop()
+
+	var got int
+	if err := popped.MarshalToInt(&got); err != nil {
+		t.Fatalf("Pop: MarshalToInt failed: %v", err)
+	}
+
+	if got != 3 {
+		t.Errorf("Pop: got %d, want 3", got)
+	}
+}
+
+func TestStackPushFieldsWithClbAbort(t *testing.T) {
+	t.Parallel()
+
+	stack := gen.NewFieldStack()
+	stack.Push(gen.Int(0))
+
+	wantErr := errors.New("rejected")
+	calls := 0
+	err := stack.PushFieldsWithClb([]gen.Field{gen.Int(1), gen.Int(2), gen.Int(3)},
+		func(field gen.Field) error {
+			calls++
+
+			var got int
+			if err := field.MarshalToInt(&got); err != nil {
+				t.Errorf("callback: MarshalToInt failed: %v", err)
+			}
+
+			if got == 2 {
+				return wantErr
+			}
+
+			return nil
+		})
+	if !errors.Is(err, wantErr) {
+		t.Fatalf("expected callback error, got %v", err)
+	}
+
+	// Early abort — the callback stopped at the failing item.
+	if calls != 2 {
+		t.Errorf("expected callback to be called twice, got %d", calls)
+	}
+
+	// All-or-nothing — the stack retains only its pre-existing content.
+	if stack.Len() != 1 {
+		t.Errorf("expected len=1 after aborted bulk push, got %d", stack.Len())
+	}
+
+	popped := stack.Pop()
+
+	var got int
+	if err := popped.MarshalToInt(&got); err != nil {
+		t.Fatalf("Pop: MarshalToInt failed: %v", err)
+	}
+
+	if got != 0 {
+		t.Errorf("Pop: got %d, want 0", got)
+	}
+}
+
+func TestStackPushFieldsWithClbEmptyInput(t *testing.T) {
+	t.Parallel()
+
+	stack := gen.NewFieldStack()
+
+	calls := 0
+	clb := func(field gen.Field) error {
+		calls++
+
+		return nil
+	}
+
+	if err := stack.PushFieldsWithClb(nil, clb); err != nil {
+		t.Errorf("PushFieldsWithClb(nil) must be a no-op, got %v", err)
+	}
+
+	if err := stack.PushFieldsWithClb([]gen.Field{}, clb); err != nil {
+		t.Errorf("PushFieldsWithClb(empty) must be a no-op, got %v", err)
+	}
+
+	if calls != 0 {
+		t.Errorf("callback must not be called for empty input, got %d calls", calls)
+	}
+
+	if stack.Len() != 0 {
+		t.Errorf("expected empty stack, got len=%d", stack.Len())
+	}
+}
+
+func TestStackPushFieldsWithClbNilCallback(t *testing.T) {
+	t.Parallel()
+
+	stack := gen.NewFieldStack()
+
+	if err := stack.PushFieldsWithClb([]gen.Field{gen.Int(1), gen.Int(2)}, nil); err != nil {
+		t.Fatalf("PushFieldsWithClb with nil callback failed: %v", err)
+	}
+
+	if stack.Len() != 2 {
+		t.Fatalf("expected len=2, got %d", stack.Len())
+	}
+}
