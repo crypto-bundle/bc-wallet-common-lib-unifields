@@ -35,8 +35,9 @@ import "sync"
 // reads back as [ErrEmptyField] from any MarshalTo reader.
 //
 // Thread safety: FieldStack is safe for concurrent access by multiple goroutines.
-// Write methods (Push, Pop, PopN, Flush, Clear) acquire exclusive Lock;
-// read-only methods (Len, Peek) acquire shared RLock for concurrent readers.
+// Write methods (Push, PushWithClb, PushFieldsWithClb, Pop, PopN, Flush, Clear)
+// acquire exclusive Lock; read-only methods (Len, Peek) acquire shared RLock
+// for concurrent readers.
 type FieldStack struct {
 	items []Field
 	mu    sync.RWMutex
@@ -56,6 +57,53 @@ func (s *FieldStack) Push(fld Field) {
 	defer s.mu.Unlock()
 
 	s.items = append(s.items, fld.Clone())
+}
+
+// PushWithClb adds a clone of fld to the top of the stack, calling clb for the
+// field before cloning/appending. Aborts without appending anything if clb
+// returns an error. A nil clb is a no-op.
+func (s *FieldStack) PushWithClb(fld Field, clb func(field Field) error) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if clb != nil {
+		if err := clb(fld); err != nil {
+			return err
+		}
+	}
+
+	s.items = append(s.items, fld.Clone())
+
+	return nil
+}
+
+// PushFieldsWithClb adds clones of all given fields to the top of the stack,
+// calling clb for each field before cloning/appending. Aborts early
+// (all-or-nothing) if clb returns an error — nothing is appended. Empty or nil
+// input is a no-op. A nil clb is a no-op.
+func (s *FieldStack) PushFieldsWithClb(flds []Field, clb func(field Field) error) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if len(flds) == 0 {
+		return nil
+	}
+
+	// Intermediate clone buffer — all-or-nothing semantics.
+	cloned := make([]Field, len(flds))
+	for i := range flds {
+		if clb != nil {
+			if err := clb(flds[i]); err != nil {
+				return err
+			}
+		}
+
+		cloned[i] = flds[i].Clone()
+	}
+
+	s.items = append(s.items, cloned...)
+
+	return nil
 }
 
 // Peek returns the top element without removing it. Returns the zero Field if the stack is empty.
