@@ -1,5 +1,10 @@
 # Change Log
 
+## [v0.0.15] — 2026-12-22
+
+### Changed
+- Updated `README.md`, `AGENTS.md` and `pkg/unifields/doc.go` for the stack `WithClb` callback support released in v0.0.14: documented `gen.FieldStack.PushWithClb`/`PushFieldsWithClb`, the `val.UnifieldStack` typed `Push<Type>WithClb` family and the nil-callback no-op semantics (early abort, all-or-nothing). Aligned the thread-safety write-method lists and the public/private locking matrices with the actual API; fixed stale stack file names in the AGENTS.md file layout. No code changes.
+
 ## [v0.0.14] — 2026-12-22
 
 ### Added
