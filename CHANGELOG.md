@@ -1,5 +1,16 @@
 # Change Log
 
+## [v0.2.0] — 2026-12-23
+
+### Added
+- `unifielder.UnifielderStack` — implementation-agnostic thread-safe LIFO stack over the `unifielder.Unifielder` interface, with no dependency on any concrete implementation package and no pooling behavior: `Push`/`PushWithClb` (single push with an optional per-item callback), `PushFields`/`PushFieldsWithClb` (bulk push), `Peek`/`GetTop` (non-destructive read), `Pop`/`PopField`, `PopN`, `Flush` (drains in insertion order), `Clear` and `Len`. Items are cloned on save and on removal (`Pop`/`PopN`/`Flush` return clones; `GetTop`/`Peek` return stored elements without cloning); the callback runs before clone/append and aborts the operation on error (a nil callback is a no-op); bulk pushes are all-or-nothing.
+- `unifielder.UnifielderList` — implementation-agnostic thread-safe list over the `unifielder.Unifielder` interface: `Add`/`AddWithClb`, `AddAll`/`AddAllWithClb`, `Merge`/`MergeWithClb` (bulk operations are all-or-nothing, callback before clone/append with error abort and nil no-op), `GetAfter`, `RemoveAfter`, `RemoveBefore`, `Clear`, `Len` and `Items`. Items are cloned on save; `GetAfter`/`Items` return stored elements without cloning.
+- Aliases `val.UnifielderStack`/`val.UnifielderList` and `unifields.UnifielderStack`/`unifields.UnifielderList` for discoverability — consumers can use the implementation-agnostic collections without importing the `unifielder` sub-package directly.
+- Unit tests and benchmarks for both new collections (ordering, clone-on-save/retrieve semantics, callback abort and all-or-nothing behavior, concurrency).
+
+### Removed
+- **Breaking**: `val.UnifieldStack` (with `val.NewUnifieldStack`), `val.UnitfieldList` (with `val.NewUnitfieldList`), `gen.FieldStack` (with `gen.NewFieldStack`), `gen.FieldList` (with `gen.NewFieldList`) and the root wrappers/aliases `unifields.UnifieldStack`, `unifields.NewUnifieldStack`, `unifields.UnitfieldList`, `unifields.NewUnitfieldList` are removed. Collections now live only in `pkg/unifields/unifielder` (`UnifielderStack`/`UnifielderList`), which accept fields created by any factory (`val.*`, `ptr.*`, `gen.New[T]`). Migration: replace `val.NewUnifieldStack()` with `unifielder.NewUnifielderStack()` and push fields created by factories (`stack.Push(val.Int(42))` instead of typed pushers); replace `val.NewUnitfieldList()`/`unifields.NewUnitfieldList()` with `unifielder.NewUnifielderList()` and `list.Add(val.Int(42))` instead of typed adders. Typed pushers/adders (`PushInt`, `AddStr`, …) no longer exist anywhere in the library.
+
 ## [v0.1.0] — 2026-12-22
 
 ### Added
