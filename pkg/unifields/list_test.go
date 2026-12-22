@@ -815,7 +815,7 @@ func TestUnifielderList_Merge_StoresClones(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// Polymorphism — val.Unifield and gen.Unifield in one list
+// Polymorphism — val.Unifield and gen.Field in one list
 // ---------------------------------------------------------------------------
 
 func TestUnifielderList_PolymorphicMix(t *testing.T) {
@@ -824,8 +824,8 @@ func TestUnifielderList_PolymorphicMix(t *testing.T) {
 	list := unifields.NewUnifielderList()
 	list.Add(val.String("val-string"))
 	list.Add(val.Int(2))
-	list.Add(gen.NewUnifield(gen.Int(200)))
-	list.Add(gen.NewUnifield(gen.String("gen-string")))
+	list.Add(gen.Int(200))
+	list.Add(gen.String("gen-string"))
 
 	if list.Len() != 4 {
 		t.Fatalf("expected Len() == 4, got %d", list.Len())
@@ -867,9 +867,9 @@ func TestUnifielderList_PolymorphicMergeWithClb(t *testing.T) {
 
 	src := unifields.NewUnifielderList()
 	src.Add(val.String("val"))
-	src.Add(gen.NewUnifield(gen.Int(100)))
+	src.Add(gen.Int(100))
 	src.Add(val.Float64(2.718))
-	src.Add(gen.NewUnifield(gen.String("gen")))
+	src.Add(gen.String("gen"))
 
 	var sawVal, sawGen bool
 	dst := unifields.NewUnifielderList()
@@ -877,7 +877,7 @@ func TestUnifielderList_PolymorphicMergeWithClb(t *testing.T) {
 		switch field.(type) {
 		case val.Unifield:
 			sawVal = true
-		case gen.Unifield:
+		case gen.Field:
 			sawGen = true
 		}
 

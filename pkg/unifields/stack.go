@@ -32,7 +32,7 @@ import "sync"
 // UnifielderStack is a LIFO (Last-In-First-Out) stack backed by a slice of [Unifielder].
 // The last element pushed is considered the most recent and is returned first by Pop, PopN, GetTop, and Peek.
 // All operations work with the abstract [Unifielder] interface, enabling polymorphic storage
-// of any implementation (val.Unifield, ptr.UnifieldPtr, gen.Unifield) without depending on
+// of any implementation (val.Unifield, ptr.UnifieldPtr, gen.Field) without depending on
 // the concrete packages. Empty-stack behavior returns nil — no panics, no zero-value structs.
 // Callers must check results before use.
 //
@@ -49,7 +49,7 @@ import "sync"
 //
 //	stack := unifields.NewUnifielderStack()
 //	stack.Push(val.String("value"))                  // polymorphic (val implementation)
-//	stack.Push(gen.NewUnifield(gen.Int(200)))        // polymorphic (gen implementation)
+//	stack.Push(gen.Int(200))                          // polymorphic (gen implementation)
 //	stack.PushWithClb(fld, func(field unifields.Unifielder) error { ... }) // push with validation callback
 //	top := stack.GetTop()                            // peek without removing
 //	popped := stack.Pop()                            // remove and return top

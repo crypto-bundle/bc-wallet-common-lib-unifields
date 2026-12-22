@@ -294,7 +294,7 @@ func TestClone(t *testing.T) {
 	t.Parallel()
 
 	fld := gen.Int(42)
-	clone := fld.Clone()
+	clone := fld.Clone().(gen.Field) // Clone satisfies the unifields.Unifielder contract (any)
 
 	var got int
 	if err := clone.MarshalToInt(&got); err != nil {

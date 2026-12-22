@@ -13,7 +13,7 @@ This repo contains **four** packages under `pkg/unifields/`:
 | `unifields` (root) | Shared interface + collections | Slice of `Unifielder` | N/A | N/A | Defines `Unifielder`; collections hold `Unifielder` items |
 | `val` | Value-based | Flat value fields | Zero | ~56 bytes | Implements `Unifielder` |
 | `ptr` | Pointer-based | Pointer fields | One alloc per factory | ~80 bytes | Implements `Unifielder` |
-| `gen` | Generic-functions-based | Single `any` value, generic access | 0–1 (interface boxing) | ~16 bytes | Implements `Unifielder` via `gen.Unifield` adapter |
+| `gen` | Generic-functions-based | Single `any` value, generic access | 0–1 (interface boxing) | ~16 bytes | Implements `Unifielder` |
 
 **Dependency rule (hard invariant):** `val`, `ptr` and `gen` are independent
 "pick-and-choose" packages — not a single file in them imports the root `unifields`
@@ -34,9 +34,9 @@ For collections, use the thread-safe collections of the root package —
 collections of the library and operate purely on the `Unifielder` interface without
 depending on the `val`/`ptr`/`gen` packages and without pooling behavior. Create
 fields with any factory (`val.String(...)`, `ptr.Int(...)`,
-`gen.NewUnifield(gen.New[T])`, ...) and pass them to `Push`/`Add` — collections do
-not provide typed pushers/adders (`gen.Field` itself does not satisfy `Unifielder`;
-wrap it with the `gen.Unifield` adapter).
+`gen.New[T](...)`, `gen.Err(...)`) and pass them to `Push`/`Add` — collections do
+not provide typed pushers/adders. All three implementations satisfy `Unifielder`
+directly; no adapter wrappers are involved.
 
 ### File layout
 
@@ -60,12 +60,9 @@ pkg/unifields/
     ├── unified_field_ptr_test.go # Ptr unit tests
     ├─️ unified_field_ptr_benchmark_test.go # Ptr benchmarks
 └─️ gen/
-    ├── field.go                  # Field struct, Value constraint, generic factories/readers, IsEmpty
-    ├── unifield.go               # Unifield adapter to unifields.Unifielder (NewUnifield, Clone, Field, MarshalTo*)
+    ├── field.go                  # Field struct, Value constraint, generic factories/readers, IsEmpty (satisfies Unifielder)
     ├── field_test.go             # Field unit tests
-    ├── unifield_test.go          # Unifield adapter unit tests (typed reads, clone, empty/nil-dst)
-    ├── field_benchmark_test.go   # Field benchmarks
-    └── unifield_benchmark_test.go # Unifield adapter benchmarks
+    └── field_benchmark_test.go   # Field benchmarks
 ```
 
 ### Supported types
@@ -182,7 +179,7 @@ type Field struct {
 - Exact canonical types only: the constraint uses exact types (no `~` terms), so derived types are rejected at compile time and readers can rely on canonical storage.
 - `error` support: `gen.Err(val error)` + `Field.MarshalToError` — kept outside the constraint by design. `gen.Err(nil)` produces an empty Field.
 - `sync.Pool` reuse of factory scratch structs: `gen.New[T]`/`gen.Err` obtain the scratch `Field` from a package-level pool, fill it and return it before the call completes; the interface boxing of the stored value is unchanged (0–1 alloc per factory by design). Pool instances never leave the package.
-- `gen.Field.Clone()` returns the concrete `Field` (not `any` at the Field level): gen collections are homogeneous, so no interface return is needed. The `gen.Unifield` adapter converts it to `any` per the `Unifielder` contract.
+- `gen.Field.Clone() any` satisfies the root `Unifielder` contract (returns the same dynamic type); callers needing the concrete type assert `f.Clone().(gen.Field)`.
 
 ### Interface abstraction (`Unifielder`)
 The shared `Unifielder` interface (root package, `unifielder.go`) enables polymorphic
@@ -208,8 +205,8 @@ type Unifielder interface {
     MarshalToTime(dst *time.Time) error
 }
 ```
-All three implementations satisfy this interface: `val.Unifield` and `ptr.UnifieldPtr`
-directly, and the generic `gen.Field` through the `gen.Unifield` adapter (`gen.NewUnifield`).
+All three implementations satisfy this interface directly: `val.Unifield`,
+`ptr.UnifieldPtr` and `gen.Field`.
 
 **Why `Clone() any` and not `Clone() Unifielder`:** in Go a method returning the interface
 type cannot be implemented without importing the interface's package. Declaring

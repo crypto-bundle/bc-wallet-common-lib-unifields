@@ -46,7 +46,7 @@ var errTest = errors.New("test error value")
 var (
 	_ Unifielder = valpkg.Unifield{}
 	_ Unifielder = ptr.UnifieldPtr{}
-	_ Unifielder = gen.Unifield{}
+	_ Unifielder = gen.Field{}
 )
 
 // unifielderFactories builds the same logical value through all three
@@ -55,7 +55,7 @@ func unifielderFactories() map[string]func() Unifielder {
 	return map[string]func() Unifielder{
 		"val": func() Unifielder { return valpkg.Int(42) },
 		"ptr": func() Unifielder { return ptr.Int(42) },
-		"gen": func() Unifielder { return gen.NewUnifield(gen.Int(42)) },
+		"gen": func() Unifielder { return gen.Int(42) },
 	}
 }
 
@@ -68,7 +68,7 @@ func emptyUnifielders() map[string]func() Unifielder {
 	return map[string]func() Unifielder{
 		"val": func() Unifielder { return valpkg.Unifield{} },
 		"ptr": func() Unifielder { return ptr.UnifieldPtr{} },
-		"gen": func() Unifielder { return gen.NewUnifield(gen.Field{}) },
+		"gen": func() Unifielder { return gen.Field{} },
 	}
 }
 
@@ -99,7 +99,7 @@ func TestUnifielderConsistentStringRead(t *testing.T) {
 	holders := map[string]Unifielder{
 		"val": valpkg.String("val"),
 		"ptr": ptr.String("val"),
-		"gen": gen.NewUnifield(gen.String("val")),
+		"gen": gen.String("val"),
 	}
 
 	for name, u := range holders {
@@ -126,7 +126,7 @@ func TestUnifielderConsistentTimeRead(t *testing.T) {
 	holders := map[string]Unifielder{
 		"val": valpkg.Time(tm),
 		"ptr": ptr.Time(tm),
-		"gen": gen.NewUnifield(gen.Time(tm)),
+		"gen": gen.Time(tm),
 	}
 
 	for name, u := range holders {
@@ -151,7 +151,7 @@ func TestUnifielderConsistentErrorRead(t *testing.T) {
 	holders := map[string]Unifielder{
 		"val": valpkg.Err(errTest),
 		"ptr": ptr.Err(errTest),
-		"gen": gen.NewUnifield(gen.Err(errTest)),
+		"gen": gen.Err(errTest),
 	}
 
 	for name, u := range holders {

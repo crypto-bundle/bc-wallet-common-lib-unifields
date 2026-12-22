@@ -46,8 +46,7 @@
 //	compile time. Error values use the dedicated gen.Err factory (interfaces with methods
 //	cannot be union constraint terms).
 //
-// The val and ptr implementations satisfy the [Unifielder] interface directly, and the
-// gen implementation satisfies it through the gen.Unifield adapter (gen.NewUnifield),
+// The val, ptr and gen implementations satisfy the [Unifielder] interface directly,
 // allowing all three to be mixed freely inside a single polymorphic collection. The
 // implementations are deliberately independent "pick-and-choose" options: not a single
 // file in val/, ptr/ or gen/ imports this root package (nor any other package of the
@@ -126,10 +125,9 @@
 //
 // All collections of the library live in this root package and operate on the
 // [Unifielder] interface. Create fields with the factories of any implementation
-// (val.String(...), ptr.Int(...), gen.NewUnifield(gen.New[T]), ...) and pass them to
-// Push/Add — the collections do not provide typed pushers/adders. Note that gen.Field
-// itself does not satisfy [Unifielder]; it must be wrapped with the gen.Unifield
-// adapter.
+// (val.String(...), ptr.Int(...), gen.New[T](...), gen.Err(...)) and pass them to
+// Push/Add — the collections do not provide typed pushers/adders. All three
+// implementations satisfy [Unifielder] directly; no adapter wrappers are involved.
 //
 // ### Implementation-agnostic collections (UnifielderStack, UnifielderList)
 //
@@ -140,7 +138,7 @@
 //	list := unifields.NewUnifielderList()    // ordered list: Add/AddWithClb/AddAll/AddAllWithClb/Merge/MergeWithClb/GetAfter/RemoveAfter/RemoveBefore/Clear/Len/Items
 //
 //	stack.Push(val.String("value"))
-//	list.Add(gen.NewUnifield(gen.New(200))) // gen.Field alone does not satisfy Unifielder — wrap it with the gen.Unifield adapter
+//	list.Add(gen.New(200)) // gen.Field satisfies Unifielder directly
 //
 // Stored items are cloned on save, Pop/PopN/Flush return clones, and Flush returns the
 // values in insertion order (oldest first). The callback in *WithClb variants runs
@@ -233,10 +231,7 @@
 //
 //	├── field.go                  → Field type, Value constraint, generic factories/readers
 //	├── field_test.go             → Field unit tests
-//	├─️ field_benchmark_test.go   → Field benchmarks
-//	├── unifield.go               → gen.Unifield adapter implementing the Unifielder interface
-//	├── unifield_test.go          → Adapter unit tests
-//	└─️ unifield_benchmark_test.go → Adapter benchmarks
+//	└─️ field_benchmark_test.go   → Field benchmarks
 //
 // ```
 //
@@ -254,7 +249,6 @@
 // | Unifield       | Single typed value                  | pkg/unifields/val/     |
 // | UnifieldPtr    | Single typed value (pointer)        | pkg/unifields/ptr/     |
 // | gen.Field      | Single typed value (generic)        | pkg/unifields/gen/     |
-// | gen.Unifield   | Adapter of gen.Field to Unifielder  | pkg/unifields/gen/     |
 // | valueType      | Discriminator enum                  | internal to val/ & ptr/ (absent in gen/) |
 //
 // ### Supported types & API table

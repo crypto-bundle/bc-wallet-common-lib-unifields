@@ -31,7 +31,7 @@ import "sync"
 
 // UnifielderList is a thread-safe ordered collection backed by a slice of [Unifielder].
 // It enables polymorphic storage of any implementation (val.Unifield, ptr.UnifieldPtr,
-// gen.Unifield) without depending on the concrete packages. Out-of-range indices in
+// gen.Field) without depending on the concrete packages. Out-of-range indices in
 // GetAfter, RemoveAfter and RemoveBefore are treated as no-ops — no panics.
 //
 // Clone semantics: Add* and Merge operations store a Clone() of each element, so

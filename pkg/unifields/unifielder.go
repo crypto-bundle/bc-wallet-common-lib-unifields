@@ -29,8 +29,8 @@ package unifields
 
 import "time"
 
-// Unifielder is the shared interface implemented by val.Unifield, ptr.UnifieldPtr and
-// the generic-based gen adapter (gen.Unifield). It enables polymorphic storage in
+// Unifielder is the shared interface implemented directly by val.Unifield,
+// ptr.UnifieldPtr and gen.Field. It enables polymorphic storage in
 // collections while preserving clone semantics across all implementations.
 //
 // The MarshalTo* methods declare the full typed read API, so consumers can work with

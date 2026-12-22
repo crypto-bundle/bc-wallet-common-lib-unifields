@@ -125,9 +125,11 @@ func Err(val error) Field {
 	return result
 }
 
-// Clone returns a shallow copy of the Field. Values with pointer semantics
-// (including error) are shared between the original and the clone.
-func (f Field) Clone() Field {
+// Clone returns a shallow copy of the Field as an any value holding a Field,
+// satisfying the root unifields.Unifielder contract (same dynamic type). Values
+// with pointer semantics (including error) are shared between the original and
+// the clone. Callers needing the concrete type assert: f.Clone().(Field).
+func (f Field) Clone() any {
 	return f
 }
 

@@ -769,9 +769,9 @@ func TestPolymorphicStorage(t *testing.T) {
 
 	stack := unifields.NewUnifielderStack()
 	stack.Push(val.String("val-impl"))
-	stack.Push(gen.NewUnifield(gen.Int(200)))
+	stack.Push(gen.Int(200))
 	stack.Push(val.Float64(3.14))
-	stack.Push(gen.NewUnifield(gen.String("gen-impl")))
+	stack.Push(gen.String("gen-impl"))
 
 	if stack.Len() != 4 {
 		t.Fatalf("expected 4 elements, got %d", stack.Len())

@@ -5,8 +5,8 @@ A Go library providing a `zapcore.Field`-like typed value container called **Uni
 ## Features
 
 - **Three implementations**: value-based (`val.Unifield`), pointer-based (`ptr.UnifieldPtr`) and generic-functions-based (`gen.Field` with compile-time `gen.Value` type constraints) — independent "pick-and-choose" packages, none of them imports the root package or any sibling
-- **Shared interface**: `unifields.Unifielder` — declared in the root package with the full typed read API; `val.Unifield` and `ptr.UnifieldPtr` satisfy it directly, `gen.Unifield` is the official adapter for `gen.Field`
-- **Implementation-agnostic collections** — `unifields.UnifielderStack` (LIFO) and `unifields.UnifielderList` (ordered list) are the only collections of the library: they operate purely on the [Unifielder](./pkg/unifields/unifielder.go) interface, accept `val.Unifield`, `ptr.UnifieldPtr` and the `gen.Unifield` adapter, do not depend on the `val`/`ptr`/`gen` packages and perform no pooling
+- **Shared interface**: `unifields.Unifielder` — declared in the root package with the full typed read API; `val.Unifield`, `ptr.UnifieldPtr` and `gen.Field` satisfy it directly
+- **Implementation-agnostic collections** — `unifields.UnifielderStack` (LIFO) and `unifields.UnifielderList` (ordered list) are the only collections of the library: they operate purely on the [Unifielder](./pkg/unifields/unifielder.go) interface, accept `val.Unifield`, `ptr.UnifieldPtr` and `gen.Field`, do not depend on the `val`/`ptr`/`gen` packages and perform no pooling
 - **15 supported types**: string, integers (`int`, `int8`–`int64`, `uint`, `uint8`–`uint64`), floats (`float32`, `float64`), `error`, and `time.Time`
 - **Flat storage** — one struct, no heap allocation per field (val variant)
 - **Typed deserialization** via `MarshalTo*` methods with descriptive errors on type mismatch
@@ -102,18 +102,17 @@ var name string
 _ = f4.MarshalToStr(&name)
 ```
 
-The `gen` package also ships an official adapter of `gen.Field` to the [Unifielder](./pkg/unifields/unifielder.go)
-interface, so consumers can store generic-based fields in polymorphic collections without writing
-their own wrappers:
+`gen.Field` satisfies the [Unifielder](./pkg/unifields/unifielder.go) interface directly (all
+`MarshalTo*` readers plus the `Clone() any` contract), so generic-based fields can be stored in
+polymorphic collections as-is:
 
 ```go
-fld := gen.Int(42)
-u := gen.NewUnifield(fld)   // implements unifields.Unifielder
+fld := gen.Int(42)          // implements unifields.Unifielder
 
 var got int
-_ = u.MarshalToInt(&got)    // 42 — all MarshalTo* methods delegate to the wrapped Field
+_ = fld.MarshalToInt(&got)  // 42
 
-cloned := u.Clone().(gen.Unifield) // independent wrapper, shallow-copy semantics like Field.Clone
+cloned := fld.Clone().(gen.Field) // shallow copy, same semantics as before
 ```
 
 Field emptiness can be checked without attempting a read — `gen.Field.IsEmpty()` returns `true`
@@ -129,7 +128,7 @@ if fld.IsEmpty() {
 
 The root package provides thread-safe collections that operate purely on
 the `Unifielder` interface. They accept any implementation (`val.Unifield`, `ptr.UnifieldPtr`,
-`gen.Unifield`) without depending on the concrete packages, and perform no pooling — removed
+`gen.Field`) without depending on the concrete packages, and perform no pooling — removed
 elements become regular GC garbage.
 
 ```go
@@ -186,9 +185,9 @@ See `.agents/reports/benchmarks_val_unifield.md` for detailed benchmark results.
 | Any collection need — polymorphic, thread-safe, no pooling | `unifields.NewUnifielderStack` / `unifields.NewUnifielderList` |
 
 There is a single collection implementation pair in the library. Create fields with the
-factories of any implementation (`val.String(...)`, `ptr.Int(...)`, `gen.NewUnifield(gen.New[T])`, ...)
-and pass them to `Push`/`Add` — collections do not provide typed pushers/adders. Note that `gen.Field`
-itself does not satisfy the `Unifielder` interface; it must be wrapped with the `gen.Unifield` adapter.
+factories of any implementation (`val.String(...)`, `ptr.Int(...)`, `gen.New[T](...)`, `gen.Err(...)`)
+and pass them to `Push`/`Add` — collections do not provide typed pushers/adders. All three
+implementations satisfy the `Unifielder` interface directly; no adapter wrappers are involved.
 
 ## Package Layout
 
@@ -214,10 +213,7 @@ pkg/unifields/
 └─️ gen/
     ├── field.go                      # Field struct, Value constraint, generic factories/readers
     ├── field_test.go                 # Field unit tests
-    ├── field_benchmark_test.go       # Field benchmarks
-    ├── unifield.go                   # gen.Unifield adapter implementing the Unifielder interface
-    ├── unifield_test.go              # Adapter unit tests
-    └── unifield_benchmark_test.go    # Adapter benchmarks
+    └── field_benchmark_test.go       # Field benchmarks
 ```
 
 The `val`, `ptr` and `gen` packages are fully independent leaf packages: none of them imports
