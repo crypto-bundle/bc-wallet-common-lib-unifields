@@ -47,9 +47,11 @@
 //
 // The val and ptr implementations implement the [Unifielder] interface directly, and the
 // gen implementation implements it through the gen.Unifield adapter (gen.NewUnifield),
-// allowing all three to be mixed freely inside a single [UnitfieldList] collection. The
-// gen implementation also provides its own homogeneous collections (gen.FieldStack,
-// gen.FieldList). For new code, prefer [UnitfieldList] over the legacy [Unifields] type.
+// allowing all three to be mixed freely inside a single polymorphic collection. The
+// unifielder package itself provides the only collections of the library —
+// ([UnifielderStack], [UnifielderList]) — which operate purely on the [Unifielder]
+// interface without depending on any concrete implementation package and without pooling
+// behavior. For new code, prefer [UnifielderList] over the legacy [Unifields] type.
 //
 // # Creating Typed Values
 //
@@ -103,90 +105,53 @@
 //
 // ## Collections
 //
-// ### gen collections (FieldStack, FieldList)
+// All collections of the library live in the unifielder package and operate on the
+// [Unifielder] interface. Create fields with the factories of any implementation
+// (val.String(...), ptr.Int(...), gen.NewUnifield(gen.New[T]), ...) and pass them to
+// Push/Add — the collections do not provide typed pushers/adders. Note that gen.Field
+// itself does not satisfy [Unifielder]; it must be wrapped with the gen.Unifield adapter.
 //
-// The generic implementation provides its own homogeneous collections over [gen.Field]:
+// ### Implementation-agnostic collections (UnifielderStack, UnifielderList)
 //
-//	stack := gen.NewFieldStack()              // LIFO: Push/PushWithClb/PushFieldsWithClb/Peek/Pop/PopN/Flush/Clear/Len
-//	list := gen.NewFieldList()                // thread-safe list with Merge/MergeWithClb/GetAfter/RemoveAfter/RemoveBefore/Clear
+// The unifielder package provides thread-safe collections over the [Unifielder]
+// interface, without depending on the val/ptr/gen packages and without pooling behavior:
 //
-// Both follow the same conventions as [UnitfieldList] and [UnifieldStack]: stored items are
-// cloned on write, empty reads return zero Field or nil, and FieldList.Merge deadlocks on
-// self-merge (non-reentrant mutex). FieldStack.PushWithClb and FieldStack.PushFieldsWithClb
-// invoke a per-item callback before clone/append, abort early if the callback returns an
-// error (all-or-nothing for the bulk variant), and treat a nil callback as a no-op.
+//	stack := unifielder.NewUnifielderStack()  // LIFO: Push/PushWithClb/PushFields/PushFieldsWithClb/Pop/PopField/PopN/Flush/Clear/Len/GetTop/Peek
+//	list := unifielder.NewUnifielderList()    // ordered list: Add/AddWithClb/AddAll/AddAllWithClb/Merge/MergeWithClb/GetAfter/RemoveAfter/RemoveBefore/Clear/Len/Items
 //
-// ### UnitfieldList (recommended)
+//	stack.Push(val.String("value"))
+//	list.Add(gen.NewUnifield(gen.New(200))) // gen.Field alone does not satisfy Unifielder — wrap it with the gen.Unifield adapter
 //
-// [UnitfieldList] is the recommended collection with list-manipulation capabilities:
+// Stored items are cloned on save, Pop/PopN/Flush return clones, and Flush returns the
+// values in insertion order (oldest first). The callback in *WithClb variants runs BEFORE
+// clone/append — a callback error aborts the operation, bulk variants are all-or-nothing
+// via an intermediate clone buffer, and a nil callback is a no-op. Empty reads return nil
+// (Items returns an empty slice).
+// GetTop/Peek (stack) and GetAfter/Items (list) return the stored elements WITHOUT cloning
+// — the caller must not mutate them. Removed elements are never pooled; they become regular
+// GC garbage. Merge/MergeWithClb read the source under the source's own read lock —
+// self-merge deadlocks (non-reentrant mutex).
 //
-//	list := unifields.NewUnitfieldList()
-//	list.AddStr("alice")
-//	list.Merge(otherList)                     // merge another list (items cloned)
-//	tail := list.GetAfter(0)                  // items from index N onward
-//	list.RemoveAfter(0)                       // drop items after index 0
-//	list.RemoveBefore(2)                      // drop items before index 2
-//	list.Clear()                              // reset to empty
-//
-// ### UnifieldStack (LIFO)
-//
-// [UnifieldStack] is a Last-In-First-Out stack over Unifield values. The top element (last pushed)
-// is returned first by Pop and Peek operations. Empty-stack behavior returns zero-value Unifield{} or nil —
-// following the same convention as UnitfieldList methods that return slices.
-//
-// Memory management: val.Unifield instances use sync.Pool internally for efficient pre-allocation.
-// Push/Pop/Flush/Clear operations automatically manage pool membership — callers do NOT need
-// to manually manage pool lifecycle. Only val.Unifield participates in pooling; ptr.UnifieldPtr
-// instances become regular GC garbage when no longer referenced.
-//
-//	stack := unifields.NewUnifieldStack()
-//	stack.Push(unifields.String("value"))
-//	top := stack.Peek()                       // peek without removing
-//	popped := stack.Pop()                     // remove, clone, return original to pool
-//	all := stack.PopN(3)                      // pop up to 3 elements as clones
-//	flushed := stack.Flush()                  // pop ALL remaining as clones, empty stack
-//	stack.Clear()                             // empty stack, return items to pool
-//
-// Pop() returns a **clone** of the top element to preserve immutability — mutations to the
-// returned value do not affect any item stored in the stack or in the pool. Original items
-// are returned to the internal pool after being cloned.
-//
-// Callback support (WithClb): PushWithClb and PushFieldsWithClb invoke the callback for each
-// field before clone/append and abort without appending anything if the callback returns an
-// error — for PushFieldsWithClb the bulk push is all-or-nothing (intermediate clone buffer).
-// Typed pushers PushStrWithClb, PushIntWithClb…PushTimeWithClb mirror the typed list adders.
-// A nil callback is a no-op in all WithClb stack methods — the field(s) are pushed without
-// validation.
+// Convenience aliases exist in both val (val.UnifielderStack, val.UnifielderList)
+// and the parent unifields package (unifields.UnifielderStack, unifields.UnifielderList),
+// so the collections can be discovered and used without importing the unifielder
+// sub-package directly.
 //
 // ### Unifields (deprecated)
 //
-// The legacy [Unifields] type remains for backward compatibility:
+// The legacy [Unifields] type remains for backward compatibility. It is an immutable
+// collection supporting both val.Unifield and ptr.UnifieldPtr:
 //
 //	cols := unifields.NewUnifields()
 //	cols.Add(val.String("alice"))       // val.Unifield via Unifielder
-//	cols.Add(ptr.Int(42))              // ptr.UnifieldPtr via Unifielder
+//	cols.Add(ptr.Int(42))               // ptr.UnifieldPtr via Unifielder
 //
-// Available methods for both collections:
-//   - NewUnitfieldList() / NewUnifields() — creates an empty collection
+// Available methods:
+//   - NewUnifields() — creates an empty collection
 //   - Add(fld Unifielder) — adds a cloned Unifielder (supports both val and ptr)
 //   - AddAll(flds []Unifielder) — bulk adds cloned Unifielders
 //   - Len() — returns item count
 //   - Items() — returns read-only copy of stored items
-//   - AddStr, AddInt, AddInt8..AddInt64, AddUint..AddUint64, AddFloat32, AddFloat64, AddErr, AddTime — typed adders
-//
-// Additional methods on UnitfieldList (thread-safe via sync.RWMutex):
-//   - Merge(source *UnitfieldList) — appends all items from source list (each element cloned); DO NOT pass same list as receiver and source (deadlock due to non-reentrant mutex)
-//   - MergeWithClb(source *UnitfieldList, clb func(field Unifielder) error) error — merge with per-item callback; aborts early if callback returns error (all-or-nothing)
-//   - AddAll(flds []Unifielder) — bulk adds cloned Unifielders
-//   - AddAllWithClb(flds []Unifielder, clb func(field Unifielder) error) error — bulk add with per-item callback; aborts early if callback returns error (all-or-nothing)
-//   - GetAfter(index uint) []Unifielder — returns copy of items from index N onward
-//   - RemoveAfter(index uint) — keeps element at index, drops after; removed items returned to pool
-//   - RemoveBefore(index uint) — keeps element at index, drops before; removed items returned to pool
-//   - Clear() — resets list to empty; all items returned to pool
-//
-// Memory management: val.Unifield instances in collections use sync.Pool internally for efficient
-// pre-allocation. Removal operations (RemoveAfter, RemoveBefore, Clear) automatically return recycled
-// val.Unifield instances to the pool. ptr.UnifieldPtr instances become regular GC garbage when unreferenced.
 //
 // # Choosing Between val, ptr and gen
 //
@@ -216,44 +181,45 @@
 //
 // val.Unifield uses a single package-level sync.Pool internally for efficient pre-allocation.
 // Each factory function obtains an Unifield from the pool, resets fields, sets values, and returns
-// a value-copy to the caller. On collection removal operations (RemoveAfter, RemoveBefore, Clear),
-// val.Unifield instances are returned to the pool via returnValToPool().
+// a value-copy to the caller. Library code never returns instances to the pool; removed or
+// popped collection items become regular GC garbage when unreferenced. Consumers own the
+// returned copies and must NOT manually manage pool lifecycle.
 //
 // | Operation       | Pool usage                                    | Clone? | Return to pool? |
 // |-----------------|-----------------------------------------------|--------|-----------------|
 // | Factory         | Get → resetToZero() → set fields → *Unifield   | No     | N/A             |
 // | Clone()         | Plain struct copy (value semantics)            | Yes    | No              |
-// | Add/Push        | Caller's item cloned into collection           | Yes    | On removal      |
-// | Getters         | Already return copies or interface references  | N/A    | No              |
-// | Remove/Clear    | N/A                                           | N/A    | Yes             |
-// | Pop/PopN        | Items removed, originals pooled after clone    | Yes    | Yes             |
-// | Flush           | All items cloned, originals pooled, stack empty| Yes    | Yes             |
+// | Collection save | Caller's item cloned into collection           | Yes    | No              |
+// | Collection read | Getters/Peek return clones or interface refs   | Yes/N/A| No              |
+// | Removal/Clear   | Items dropped; no pool interaction             | No     | No              |
 //
-// Only val.Unifield participates in pooling; ptr.UnifieldPtr and gen.Field are silently skipped
-// by returnValToPool() and become regular GC garbage when unreferenced. Users must NOT manually
-// manage pool lifecycle.
+// Only factory creation participates in pooling; ptr.UnifieldPtr and gen.Field instances
+// are plain heap values released to the GC when unreferenced.
 //
 // ### File layout
 //
 // ```text
 // pkg/unifields/
 // ├── doc.go                        → Package-level godoc + AI reference
-// ├── unified_field.go              → Type alias (Unifield = val.Unifield) + 15 factory wrappers
-// ├── unitfield_list.go             → Type alias only (val.UnitfieldList)
+// ├── unified_field.go              → Type alias (Unifield = val.Unifield) + 15 factory wrappers + UnifielderStack/UnifielderList aliases
 // ├── unified_fields.go             → Deprecated Unifields collection + Unifielder interface alias
 // ├── unified_fields_test.go        → Collection tests (polymorphic val/ptr)
 // └── unifielder/
 //
-//	└── common.go               → Unifielder interface definition
+//	├── common.go               → Unifielder interface definition
+//	├── stack.go                → UnifielderStack — impl-agnostic LIFO stack (thread-safe)
+//	├── stack_test.go           → UnifielderStack unit tests (+ concurrent tests)
+//	├── stack_benchmark_test.go → UnifielderStack benchmarks
+//	├── list.go                 → UnifielderList — impl-agnostic ordered list (thread-safe)
+//	├── list_test.go            → UnifielderList unit tests (+ concurrent tests)
+//	└── list_benchmark_test.go  → UnifielderList benchmarks
 //
 // └─️ val/
 //
 //	├── unified_field.go          → Unifield type, factories, Clone(), MarshalTo*
 //	├── unified_field_test.go     → Unifield unit tests
-//	└─️ unified_field_benchmark_test.go → Benchmarks (factory, clone, marshal, collection)
-//	├── unified_field_list.go     → UnitfieldList type + list manipulation methods
-//	├── unified_field_list_test.go         → UnitfieldList unit tests
-//	└─️ unified_field_list_benchmark_test.go → UnitfieldList benchmarks
+//	├── unified_field_benchmark_test.go → Benchmarks (factory, clone, marshal)
+//	└── aliases.go                → Aliases for unifielder.UnifielderStack / unifielder.UnifielderList
 //
 // └─️ ptr/
 //
@@ -266,12 +232,9 @@
 //	├── field.go                  → Field type, Value constraint, generic factories/readers
 //	├── field_test.go             → Field unit tests
 //	├─️ field_benchmark_test.go   → Field benchmarks
-//	├── field_stack.go            → FieldStack LIFO stack (thread-safe)
-//	├── field_stack_test.go       → FieldStack unit tests
-//	├─️ field_stack_benchmark_test.go → FieldStack benchmarks
-//	├── field_list.go             → FieldList thread-safe list + manipulation methods
-//	├── field_list_test.go        → FieldList unit tests
-//	└─️ field_list_benchmark_test.go → FieldList benchmarks
+//	├── unifield.go               → gen.Unifield adapter implementing the Unifielder interface
+//	├── unifield_test.go          → Adapter unit tests
+//	└─️ unifield_benchmark_test.go → Adapter benchmarks
 //
 // ```
 //
@@ -282,32 +245,34 @@
 // | Unifield       | Single typed value    | pkg/unifields/val/     |
 // | UnifieldPtr    | Single typed value (pointer)  | pkg/unifields/ptr/     |
 // | gen.Field      | Single typed value (generic)      | pkg/unifields/gen/     |
-// | gen.FieldStack | LIFO stack over gen.Field         | pkg/unifields/gen/     |
-// | gen.FieldList  | Thread-safe list over gen.Field   | pkg/unifields/gen/     |
 // | Unifielder     | Interface for polymorphic storage   | pkg/unifields/unifielder/ |
-// | UnitfieldList  | Mutable collection with list ops    | pkg/unifields/         |
+// | UnifielderStack | Impl-agnostic LIFO stack          | pkg/unifields/unifielder/ |
+// | UnifielderList | Impl-agnostic ordered list          | pkg/unifields/unifielder/ |
 // | Unifields      | Immutable collection (deprecated)   | pkg/unifields/         |
 // | valueType      | Discriminator enum                  | internal to val/ & ptr/ (absent in gen/) |
 //
 // ### Supported types & API table
 //
-// | Type | Factory (val/ptr) | Factory (gen) | Read method (val/ptr/gen typed) | Read method (gen generic) | Collection adder |
-// |------|--------------------|--------------------|----------------------------------|---------------------------|------------------|
-// | string | String(val string) | New[string]/String | MarshalToStr(*string) | MarshalTo[string] | AddStr |
-// | int | Int(val int) | New[int]/Int | MarshalToInt(*int) | MarshalTo[int] | AddInt |
-// | int8 | Int8(val int8) | New[int8]/Int8 | MarshalToInt8(*int8) | MarshalTo[int8] | AddInt8 |
-// | int16 | Int16(val int16) | New[int16]/Int16 | MarshalToInt16(*int16) | MarshalTo[int16] | AddInt16 |
-// | int32 | Int32(val int32) | New[int32]/Int32 | MarshalToInt32(*int32) | MarshalTo[int32] | AddInt32 |
-// | int64 | Int64(val int64) | New[int64]/Int64 | MarshalToInt64(*int64) | MarshalTo[int64] | AddInt64 |
-// | uint | Uint(val uint) | New[uint]/Uint | MarshalToUint(*uint) | MarshalTo[uint] | AddUint |
-// | uint8 | Uint8(val uint8) | New[uint8]/Uint8 | MarshalToUint8(*uint8) | MarshalTo[uint8] | AddUint8 |
-// | uint16 | Uint16(val uint16) | New[uint16]/Uint16 | MarshalToUint16(*uint16) | MarshalTo[uint16] | AddUint16 |
-// | uint32 | Uint32(val uint32) | New[uint32]/Uint32 | MarshalToUint32(*uint32) | MarshalTo[uint32] | AddUint32 |
-// | uint64 | Uint64(val uint64) | New[uint64]/Uint64 | MarshalToUint64(*uint64) | MarshalTo[uint64] | AddUint64 |
-// | float32 | Float32(val float32) | New[float32]/Float32 | MarshalToFloat32(*float32) | MarshalTo[float32] | AddFloat32 |
-// | float64 | Float64(val float64) | New[float64]/Float64 | MarshalToFloat64(*float64) | MarshalTo[float64] | AddFloat64 |
-// | error | Err(val error) | Err(val error) | MarshalToError(*error) | — | AddErr |
-// | time.Time | Time(val time.Time) | New[time.Time]/Time | MarshalToTime(*time.Time) | MarshalTo[time.Time] | AddTime |
+// | Type | Factory (val/ptr) | Factory (gen) | Read method (val/ptr/gen typed) | Read method (gen generic) |
+// |------|--------------------|--------------------|----------------------------------|---------------------------|
+// | string | String(val string) | New[string]/String | MarshalToStr(*string) | MarshalTo[string] |
+// | int | Int(val int) | New[int]/Int | MarshalToInt(*int) | MarshalTo[int] |
+// | int8 | Int8(val int8) | New[int8]/Int8 | MarshalToInt8(*int8) | MarshalTo[int8] |
+// | int16 | Int16(val int16) | New[int16]/Int16 | MarshalToInt16(*int16) | MarshalTo[int16] |
+// | int32 | Int32(val int32) | New[int32]/Int32 | MarshalToInt32(*int32) | MarshalTo[int32] |
+// | int64 | Int64(val int64) | New[int64]/Int64 | MarshalToInt64(*int64) | MarshalTo[int64] |
+// | uint | Uint(val uint) | New[uint]/Uint | MarshalToUint(*uint) | MarshalTo[uint] |
+// | uint8 | Uint8(val uint8) | New[uint8]/Uint8 | MarshalToUint8(*uint8) | MarshalTo[uint8] |
+// | uint16 | Uint16(val uint16) | New[uint16]/Uint16 | MarshalToUint16(*uint16) | MarshalTo[uint16] |
+// | uint32 | Uint32(val uint32) | New[uint32]/Uint32 | MarshalToUint32(*uint32) | MarshalTo[uint32] |
+// | uint64 | Uint64(val uint64) | New[uint64]/Uint64 | MarshalToUint64(*uint64) | MarshalTo[uint64] |
+// | float32 | Float32(val float32) | New[float32]/Float32 | MarshalToFloat32(*float32) | MarshalTo[float32] |
+// | float64 | Float64(val float64) | New[float64]/Float64 | MarshalToFloat64(*float64) | MarshalTo[float64] |
+// | error | Err(val error) | Err(val error) | MarshalToError(*error) | — |
+// | time.Time | Time(val time.Time) | New[time.Time]/Time | MarshalToTime(*time.Time) | MarshalTo[time.Time] |
+//
+// Collections have no typed adders/pushers: create fields with the factories above and pass
+// them to [unifielder.UnifielderStack.Push] / [unifielder.UnifielderList.Add].
 //
 // ### Extension points (adding a new basic type)
 //
@@ -316,10 +281,9 @@
 // 3. Create factory function in val/ (`func NewType(val Type) Unifield`)
 // 4. Create `MarshalToType(dst *Type) error` receiver method in val/
 // 5. Repeat steps 1-4 for ptr/ (`UnifieldPtr` variant)
-// 6. Add Add<Type>() method to `pkg/unifields/unitfield_list.go` (delegates to val factory on UnitfieldList)
-// 7. Add test cases to both `pkg/unifields/val/unified_field_test.go` and `pkg/unifields/ptr/unified_field_ptr_test.go`
-// 8. Update `typeName()` switch in both val/ and ptr/ with new case label
-// 9. Update helper predicates (`isSignedInt` / `isUnsignedInt`) if type belongs to range
+// 6. Add test cases to both `pkg/unifields/val/unified_field_test.go` and `pkg/unifields/ptr/unified_field_ptr_test.go`
+// 7. Update `typeName()` switch in both val/ and ptr/ with new case label
+// 8. Update helper predicates (`isSignedInt` / `isUnsignedInt`) if type belongs to range
 //
 // For the gen implementation (generic-functions based, no valueType enum):
 //  1. Add the type to the `Value` constraint in `pkg/unifields/gen/field.go` (exact types, no `~` terms)
