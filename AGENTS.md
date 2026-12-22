@@ -167,7 +167,7 @@ type Field struct {
 - `gen.MarshalTo[To Value](fld Field, dst *To) error` dispatches to the conversion group of `To` (string / signed / unsigned / float / time.Time); typed `MarshalTo*` methods delegate to it.
 - Exact canonical types only: the constraint uses exact types (no `~` terms), so derived types are rejected at compile time and readers can rely on canonical storage.
 - `error` support: `gen.Err(val error)` + `Field.MarshalToError` — kept outside the constraint by design. `gen.Err(nil)` produces an empty Field.
-- No `sync.Pool`: gen fields are plain value copies and become regular GC garbage; only `val.Unifield` participates in pooling.
+- `sync.Pool` reuse of factory scratch structs: `gen.New[T]`/`gen.Err` obtain the scratch `Field` from a package-level pool, fill it and return it before the call completes; the interface boxing of the stored value is unchanged (0–1 alloc per factory by design). Pool instances never leave the package.
 - `Clone()` returns the concrete `Field` (not `Unifielder`): gen collections are homogeneous, so no interface return is needed. Consumers that need the abstract type use the `gen.Unifield` adapter (`gen.NewUnifield`).
 
 ### Interface abstraction (`Unifielder`)
@@ -264,11 +264,24 @@ Single-line delegation. Zero runtime overhead — compiler inlines these calls.
 
 ```go
 func TypeName(val Type) UnifieldPtr {
+    u := acquireScratch() // package-level sync.Pool scratch struct
+    u.resetToZero()
+
     v := val             // or v := Type(val) if conversion needed
-    return UnifieldPtr{ <field>P: &v, type_: value<Type>}
+    u.<field>P = &v
+    u.type_ = value<Type>
+
+    result := *u         // copy out by value
+    unifieldPtrPool.Put(u)
+
+    return result
 }
 ```
-Return plain struct literal. Heap copy via local variable ensures immutability. For `Err(val error)`, passing nil produces an empty UnifieldPtr.
+The scratch struct comes from a package-level `sync.Pool` and is returned to the pool before
+the call completes (copy-out first — returning the scratch earlier would race with the copy).
+Pool instances never leave the package. The heap copy of `val` is still allocated once per
+factory call — it is the immutable boxed value owned by the returned copy and must never be
+pooled. For `Err(val error)`, passing nil produces an empty UnifieldPtr.
 
 #### MarshalTo method template (ptr)
 

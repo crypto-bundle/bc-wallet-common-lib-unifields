@@ -179,22 +179,30 @@
 //
 // ### Memory pool (`sync.Pool`)
 //
-// val.Unifield uses a single package-level sync.Pool internally for efficient pre-allocation.
-// Each factory function obtains an Unifield from the pool, resets fields, sets values, and returns
-// a value-copy to the caller. Library code never returns instances to the pool; removed or
-// popped collection items become regular GC garbage when unreferenced. Consumers own the
-// returned copies and must NOT manually manage pool lifecycle.
+// All three implementations obtain a package-level sync.Pool scratch struct per factory call:
+// the factory fills the scratch, copies it out by value and never exposes pool instances to
+// consumers, so the immutability of the returned value-copies is unaffected. The ptr and gen
+// factories return the scratch to the pool before the call completes (copy-out always
+// precedes the pool return — otherwise a concurrent factory could overwrite the scratch
+// while it is being copied); the val factory lets the abandoned scratch be reclaimed by the
+// GC. Consumers own the returned copies, must NOT manually manage pool lifecycle, and
+// cannot put returned fields back into a pool. Removed or popped collection items become
+// regular GC garbage when unreferenced.
 //
 // | Operation       | Pool usage                                    | Clone? | Return to pool? |
 // |-----------------|-----------------------------------------------|--------|-----------------|
-// | Factory         | Get → resetToZero() → set fields → *Unifield   | No     | N/A             |
+// | Factory (ptr/gen) | Get → resetToZero() → set fields → copy out → Put | No | Scratch only |
+// | Factory (val)   | Get → resetToZero() → set fields → copy out     | No     | No (GC)         |
 // | Clone()         | Plain struct copy (value semantics)            | Yes    | No              |
 // | Collection save | Caller's item cloned into collection           | Yes    | No              |
 // | Collection read | Getters/Peek return clones or interface refs   | Yes/N/A| No              |
 // | Removal/Clear   | Items dropped; no pool interaction             | No     | No              |
 //
-// Only factory creation participates in pooling; ptr.UnifieldPtr and gen.Field instances
-// are plain heap values released to the GC when unreferenced.
+// The pooled scratch struct is only the reusable container. Per-factory value copies are
+// still allocated by design: ptr.UnifieldPtr boxes each input value onto the heap once per
+// factory call (immutable copy owned by the returned value), and gen.Field boxes the value
+// into an any interface (0–1 alloc per factory depending on the value). These boxed copies
+// are a deliberate consequence of the immutability guarantee and are never pooled.
 //
 // ### File layout
 //
