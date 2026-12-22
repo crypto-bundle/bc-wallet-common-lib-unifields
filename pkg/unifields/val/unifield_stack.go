@@ -41,7 +41,8 @@ import (
 // no zero-value structs. Callers must check results before use.
 //
 // Thread safety: UnifieldStack is safe for concurrent access by multiple goroutines.
-// Write methods (Push, PushFields, PushXxx, Pop, PopN, Clear) acquire exclusive Lock;
+// Write methods (Push, PushWithClb, PushFields, PushFieldsWithClb, PushXxx, PushXxxWithClb,
+// Pop, PopN, Clear) acquire exclusive Lock;
 // read-only methods (Len, GetTop, Peek) acquire shared RLock for concurrent readers.
 //
 // # Usage Example
@@ -72,11 +73,12 @@ func NewUnifieldStack() *UnifieldStack {
 // Internal helpers — SINGLE generic pusher (NO LOCK, caller holds it)
 // ---------------------------------------------------------------------------
 // pushNoLockWithClb: validates via callback → clone → append. Shared by ALL typed pushers.
-// pushFieldsNoLockWithClb: batch append with intermediate clone buffer (all-or-nothing).
-
+// A nil clb is a no-op. NO LOCK — caller holds it.
 func (s *UnifieldStack) pushNoLockWithClb(fld unifielder.Unifielder, clb func(field unifielder.Unifielder) error) error {
-	if err := clb(fld); err != nil {
-		return err
+	if clb != nil {
+		if err := clb(fld); err != nil {
+			return err
+		}
 	}
 
 	s.items = append(s.items, fld.Clone())
@@ -85,7 +87,7 @@ func (s *UnifieldStack) pushNoLockWithClb(fld unifielder.Unifielder, clb func(fi
 }
 
 // pushFieldsNoLockWithClb pushes multiple items with intermediate clone buffer (all-or-nothing).
-// Caller must hold s.mu.Lock(). Not safe externally.
+// A nil clb is a no-op. Caller must hold s.mu.Lock(). Not safe externally.
 func (s *UnifieldStack) pushFieldsNoLockWithClb(fields []unifielder.Unifielder, clb func(field unifielder.Unifielder) error) error {
 	if len(fields) == 0 {
 		return nil
@@ -93,8 +95,10 @@ func (s *UnifieldStack) pushFieldsNoLockWithClb(fields []unifielder.Unifielder, 
 
 	cloned := make([]unifielder.Unifielder, len(fields))
 	for i := range fields {
-		if err := clb(fields[i]); err != nil {
-			return err
+		if clb != nil {
+			if err := clb(fields[i]); err != nil {
+				return err
+			}
 		}
 
 		cloned[i] = fields[i].Clone()
@@ -120,6 +124,7 @@ func (s *UnifieldStack) PushWithClb(fld unifielder.Unifielder, clb func(field un
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
+	// nil clb is a no-op — the field is pushed without validation.
 	return s.pushNoLockWithClb(fld, clb)
 }
 
@@ -138,6 +143,7 @@ func (s *UnifieldStack) PushFieldsWithClb(fields []unifielder.Unifielder, clb fu
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
+	// nil clb is a no-op — the fields are pushed without validation.
 	return s.pushFieldsNoLockWithClb(fields, clb)
 }
 
