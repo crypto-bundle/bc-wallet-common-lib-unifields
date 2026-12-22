@@ -46,6 +46,7 @@ package gen
 import (
 	"errors"
 	"fmt"
+	"sync"
 	"time"
 )
 
@@ -75,18 +76,53 @@ type Field struct {
 	val any
 }
 
+// fieldPool is a sync.Pool that reuses Field scratch structs across factory calls.
+// Each factory function obtains a scratch struct from the pool, assigns the value and
+// returns a value-copy to the caller. The scratch struct is returned to the pool before
+// the factory returns — pool instances are never exposed to consumers. The value boxed
+// into the returned copy's any field stays with the copy and is never pooled; boxing a
+// non-constant value allocates once per factory call by design.
+// It must be a global because sync.Pool requires shared state across all factories.
+var fieldPool = sync.Pool{New: func() any { return new(Field) }} //nolint:gochecknoglobals // shared pool required by sync.Pool design
+
+// acquireScratch returns a Field scratch struct from the pool. The pool New function
+// always stores *Field, so the fallback is unreachable; the checked assertion form is
+// used to satisfy the forcetypeassert linter.
+func acquireScratch() *Field {
+	scratch, ok := fieldPool.Get().(*Field)
+	if !ok {
+		return new(Field)
+	}
+
+	return scratch
+}
+
 // New creates a new Field holding the given typed value. The type parameter is
-// constrained by [Value], so only supported types compile.
+// constrained by [Value], so only supported types compile. The factory scratch struct
+// is obtained from a package-level sync.Pool and returned to it before the call completes.
 func New[T Value](val T) Field {
-	return Field{val: val}
+	f := acquireScratch()
+	f.val = val
+
+	result := *f
+	fieldPool.Put(f)
+
+	return result
 }
 
 // Err creates a new Field holding an error value. error cannot be a [Value]
 // constraint term (interfaces with methods are not allowed in union constraints),
 // so error values are stored through this dedicated factory. Passing nil produces
-// an empty Field.
+// an empty Field. The factory scratch struct is obtained from a package-level
+// sync.Pool and returned to it before the call completes.
 func Err(val error) Field {
-	return Field{val: val}
+	f := acquireScratch()
+	f.val = val
+
+	result := *f
+	fieldPool.Put(f)
+
+	return result
 }
 
 // Clone returns a shallow copy of the Field. Values with pointer semantics
