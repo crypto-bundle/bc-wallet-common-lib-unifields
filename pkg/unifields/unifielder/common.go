@@ -32,9 +32,32 @@
 // implementation packages.
 package unifielder
 
-// Unifielder is the shared interface implemented by both val.Unifield and ptr.UnifieldPtr.
-// It enables polymorphic storage in collections while preserving clone semantics across
-// both implementations.
-type Unifielder interface {
+import "time"
+
+// Unifielder is the shared interface implemented by val.Unifield, ptr.UnifieldPtr and
+// the generic-based gen adapter. It enables polymorphic storage in collections while
+// preserving clone semantics across all implementations.
+//
+// The MarshalTo* methods declare the full typed read API, so consumers can work with
+// the abstract type without type assertions. The contract is identical across
+// implementations: a nil dst returns the package-level ErrDstNil, an empty holder
+// returns the package-level "field is empty" error and dst is never written on error.
+type Unifielder interface { //nolint:interfacebloat // the interface intentionally declares the full typed read API shared by all implementations
 	Clone() Unifielder
+
+	MarshalToStr(dst *string) error
+	MarshalToInt(dst *int) error
+	MarshalToInt8(dst *int8) error
+	MarshalToInt16(dst *int16) error
+	MarshalToInt32(dst *int32) error
+	MarshalToInt64(dst *int64) error
+	MarshalToUint(dst *uint) error
+	MarshalToUint8(dst *uint8) error
+	MarshalToUint16(dst *uint16) error
+	MarshalToUint32(dst *uint32) error
+	MarshalToUint64(dst *uint64) error
+	MarshalToFloat32(dst *float32) error
+	MarshalToFloat64(dst *float64) error
+	MarshalToError(dst *error) error
+	MarshalToTime(dst *time.Time) error
 }
