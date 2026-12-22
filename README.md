@@ -94,9 +94,13 @@ _ = f4.MarshalToStr(&name)
 The `gen` package also provides generic collections over `gen.Field`:
 
 ```go
-stack := gen.NewFieldStack()     // LIFO: Push/Peek/Pop/PopN/Flush/Clear/Len
+stack := gen.NewFieldStack()     // LIFO: Push/PushWithClb/PushFieldsWithClb/Peek/Pop/PopN/Flush/Clear/Len
 list := gen.NewFieldList()       // thread-safe list: Add/AddAll/Merge/MergeWithClb/GetAfter/RemoveAfter/RemoveBefore/Clear
 ```
+
+`gen.FieldStack` supports per-item callbacks the same way as `gen.FieldList`: `PushWithClb` and
+`PushFieldsWithClb` invoke the callback before clone/append, abort early if the callback returns
+an error (all-or-nothing for the bulk variant), and treat a nil callback as a no-op.
 
 ### Collection — Unifields (legacy)
 
@@ -191,13 +195,16 @@ batch := stack.PopN(2)      // []Unifielder; nil if stack empty
 stack.Clear()
 ```
 
-**Thread safety:** All `UnifieldStack` methods are safe for concurrent access from multiple goroutines. Write operations (`Push`, `PushFields`, `Pop`, `PopN`, `Clear`, `Flush`) acquire an exclusive lock; read-only operations (`Len`, `GetTop`, `Peek`) use shared read locks, allowing concurrent readers. See AGENTS.md for the public/private `*NoLock` pattern.
+**Thread safety:** All `UnifieldStack` methods are safe for concurrent access from multiple goroutines. Write operations (`Push`, `PushWithClb`, `PushFields`, `PushFieldsWithClb`, typed `Push<Type>WithClb`, `Pop`, `PopN`, `Clear`, `Flush`) acquire an exclusive lock; read-only operations (`Len`, `GetTop`, `Peek`) use shared read locks, allowing concurrent readers. See AGENTS.md for the public/private `*NoLock` pattern.
 
 Available methods:
 - `NewUnifieldStack()` — creates an empty stack
 - `Push(fld unifolderv2.Unifielder)` — pushes one element onto the stack (accepts val/ptr)
+- `PushWithClb(fld Unifielder, clb func(field Unifielder) error) error` — pushes one element with a per-item callback invoked before clone/append; aborts without appending if the callback returns an error
 - `PushFields(fields ...unifolderv2.Unifielder)` — pushes multiple elements (cloned)
-- `PushFieldsWithClb(fields []Unifielder, clb func(field Unifielder) error) error` — push fields with per-item callback
+- `PushFieldsWithClb(fields []Unifielder, clb func(field Unifielder) error) error` — push fields with per-item callback; aborts early (all-or-nothing) if the callback returns an error
+- `PushStrWithClb`, `PushIntWithClb`, `PushInt8WithClb`…`PushTimeWithClb` — typed pushers with a per-item callback (one per supported type)
+- A `nil` callback is a no-op in all `WithClb` stack methods — the field(s) are pushed without validation
 - `Pop() unifolderv2.Unifielder` — pops and returns a clone of the top element; original is returned to an internal pool; `nil` if empty
 - `PopField() unifolderv2.Unifielder` — alias for Pop()
 - `PopN(count int) []unifolderv2.Unifielder` — pops up to `count` elements as clones; originals are returned to the pool; `nil` if empty or `count <= 0`
