@@ -1,6 +1,6 @@
 # Change Log
 
-## [Unreleased]
+## [v0.1.0] — 2026-12-22
 
 ### Added
 - `gen.Unifield` — official adapter of `gen.Field` to the `unifielder.Unifielder` interface: constructor `gen.NewUnifield`, `Clone() unifielder.Unifielder`, `Field() Field` and delegating `MarshalTo*` methods. Consumers (e.g. `bc-wallet-common-lib-states`) no longer need private wrappers.
