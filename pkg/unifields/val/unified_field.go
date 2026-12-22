@@ -32,8 +32,6 @@ import (
 	"fmt"
 	"sync"
 	"time"
-
-	unifielder "github.com/crypto-bundle/bc-wallet-common-lib-unifields/pkg/unifields/unifielder"
 )
 
 // valueType identifies the stored datatype inside a Unifield instance.
@@ -77,9 +75,6 @@ type Unifield struct {
 	f64   float64   // floating point storage (float32, float64)
 	type_ valueType // discriminator tag
 }
-
-// Compile-time check that Unifield satisfies the shared unifielder.Unifielder interface.
-var _ unifielder.Unifielder = Unifield{}
 
 // unifieldPool is a sync.Pool that pre-allocates Unifield instances for reuse across factory calls.
 // Each factory function obtains a zeroed Unifield from the pool, sets its fields, and returns
@@ -249,9 +244,12 @@ func Time(val time.Time) Unifield {
 	return *u
 }
 
-// Clone returns a shallow copy of the Unifield implementing Unifielder. Since all fields
-// except error (an interface) are pure values, this preserves all stored values correctly.
-func (u Unifield) Clone() unifielder.Unifielder { //nolint:ireturn // intentionally returns interface for polymorphic collections
+// Clone returns a shallow copy of the Unifield. Since all fields except error (an
+// interface) are pure values, this preserves all stored values correctly. The returned
+// value has the same dynamic type (Unifield) and satisfies the root unifields.Unifielder
+// interface — that interface declares Clone() any so this package stays free of any
+// import of the root package.
+func (u Unifield) Clone() any {
 	return u
 }
 

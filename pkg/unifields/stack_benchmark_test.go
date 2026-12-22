@@ -25,12 +25,12 @@
 // DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE
 // OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-package unifielder_test
+package unifields_test
 
 import (
 	"testing"
 
-	unifielder "github.com/crypto-bundle/bc-wallet-common-lib-unifields/pkg/unifields/unifielder"
+	unifields "github.com/crypto-bundle/bc-wallet-common-lib-unifields/pkg/unifields"
 	"github.com/crypto-bundle/bc-wallet-common-lib-unifields/pkg/unifields/val"
 )
 
@@ -38,7 +38,7 @@ import (
 func BenchmarkNewUnifielderStack(b *testing.B) {
 	b.ReportAllocs()
 	for range b.N {
-		_ = unifielder.NewUnifielderStack()
+		_ = unifields.NewUnifielderStack()
 	}
 }
 
@@ -47,7 +47,7 @@ func BenchmarkPushSingle(b *testing.B) {
 	b.ReportAllocs()
 	fld := val.String("value")
 	for range b.N {
-		s := unifielder.NewUnifielderStack()
+		s := unifields.NewUnifielderStack()
 		s.Push(fld)
 	}
 }
@@ -55,12 +55,12 @@ func BenchmarkPushSingle(b *testing.B) {
 // BenchmarkPushFieldsVariadic measures variadic PushFields throughput.
 func BenchmarkPushFieldsVariadic(b *testing.B) {
 	b.ReportAllocs()
-	fields := []unifielder.Unifielder{
+	fields := []unifields.Unifielder{
 		val.String("1"), val.Int(2), val.Float64(3.0),
 		val.Uint(4), val.String("5"),
 	}
 	for range b.N {
-		s := unifielder.NewUnifielderStack()
+		s := unifields.NewUnifielderStack()
 		s.PushFields(fields...)
 	}
 }
@@ -69,7 +69,7 @@ func BenchmarkPushFieldsVariadic(b *testing.B) {
 func BenchmarkPopSingle(b *testing.B) {
 	b.ReportAllocs()
 	for range b.N {
-		s := unifielder.NewUnifielderStack()
+		s := unifields.NewUnifielderStack()
 		s.Push(val.String("val"))
 		_ = s.Pop()
 	}
@@ -79,7 +79,7 @@ func BenchmarkPopSingle(b *testing.B) {
 func BenchmarkPopNBatch(b *testing.B) {
 	b.ReportAllocs()
 	for range b.N {
-		s := unifielder.NewUnifielderStack()
+		s := unifields.NewUnifielderStack()
 		s.PushFields(val.String("1"), val.Int(2), val.Float64(3.0))
 		_ = s.PopN(2)
 	}
@@ -89,7 +89,7 @@ func BenchmarkPopNBatch(b *testing.B) {
 func BenchmarkFlush(b *testing.B) {
 	b.ReportAllocs()
 	for range b.N {
-		s := unifielder.NewUnifielderStack()
+		s := unifields.NewUnifielderStack()
 		s.PushFields(val.String("1"), val.Int(2), val.Float64(3.0))
 		_ = s.Flush()
 	}
@@ -99,7 +99,7 @@ func BenchmarkFlush(b *testing.B) {
 func BenchmarkFlushLarge(b *testing.B) {
 	b.ReportAllocs()
 	for range b.N {
-		s := unifielder.NewUnifielderStack()
+		s := unifields.NewUnifielderStack()
 		for j := range 1000 {
 			s.Push(val.Int(j))
 		}
@@ -111,7 +111,7 @@ func BenchmarkFlushLarge(b *testing.B) {
 func BenchmarkGetTopPeek(b *testing.B) {
 	b.ReportAllocs()
 	for range b.N {
-		s := unifielder.NewUnifielderStack()
+		s := unifields.NewUnifielderStack()
 		s.Push(val.Int(100))
 		_ = s.GetTop()
 	}
@@ -121,7 +121,7 @@ func BenchmarkGetTopPeek(b *testing.B) {
 func BenchmarkClearThroughput(b *testing.B) {
 	b.ReportAllocs()
 	for range b.N {
-		s := unifielder.NewUnifielderStack()
+		s := unifields.NewUnifielderStack()
 		s.PushFields(val.String("1"), val.Int(2), val.Float64(3.0))
 		s.Clear()
 	}
@@ -131,7 +131,7 @@ func BenchmarkClearThroughput(b *testing.B) {
 func BenchmarkLenAccess(b *testing.B) {
 	b.ReportAllocs()
 	for range b.N {
-		s := unifielder.NewUnifielderStack()
+		s := unifields.NewUnifielderStack()
 		s.PushFields(
 			val.String("1"), val.Int(2), val.Float64(3.0),
 			val.Uint(4), val.String("5"),
@@ -146,7 +146,7 @@ func BenchmarkPushWithClb_NilCallback(b *testing.B) {
 	b.ReportAllocs()
 	fld := val.Int(42)
 	for range b.N {
-		s := unifielder.NewUnifielderStack()
+		s := unifields.NewUnifielderStack()
 		if err := s.PushWithClb(fld, nil); err != nil {
 			b.Fatal(err)
 		}
@@ -158,8 +158,8 @@ func BenchmarkPushWithClb_Functional(b *testing.B) {
 	b.ReportAllocs()
 	fld := val.Int(42)
 	for range b.N {
-		s := unifielder.NewUnifielderStack()
-		if err := s.PushWithClb(fld, func(field unifielder.Unifielder) error { return nil }); err != nil {
+		s := unifields.NewUnifielderStack()
+		if err := s.PushWithClb(fld, func(field unifields.Unifielder) error { return nil }); err != nil {
 			b.Fatal(err)
 		}
 		_ = s.Len()
@@ -168,11 +168,11 @@ func BenchmarkPushWithClb_Functional(b *testing.B) {
 
 func BenchmarkPushFieldsWithClb_NilCallback(b *testing.B) {
 	b.ReportAllocs()
-	fields := []unifielder.Unifielder{
+	fields := []unifields.Unifielder{
 		val.String("1"), val.Int(2), val.Float64(3.0), val.Uint(4), val.String("5"),
 	}
 	for range b.N {
-		s := unifielder.NewUnifielderStack()
+		s := unifields.NewUnifielderStack()
 		if err := s.PushFieldsWithClb(fields, nil); err != nil {
 			b.Fatal(err)
 		}
@@ -182,12 +182,12 @@ func BenchmarkPushFieldsWithClb_NilCallback(b *testing.B) {
 
 func BenchmarkPushFieldsWithClb_Functional(b *testing.B) {
 	b.ReportAllocs()
-	fields := []unifielder.Unifielder{
+	fields := []unifields.Unifielder{
 		val.String("1"), val.Int(2), val.Float64(3.0), val.Uint(4), val.String("5"),
 	}
 	for range b.N {
-		s := unifielder.NewUnifielderStack()
-		if err := s.PushFieldsWithClb(fields, func(field unifielder.Unifielder) error { return nil }); err != nil {
+		s := unifields.NewUnifielderStack()
+		if err := s.PushFieldsWithClb(fields, func(field unifields.Unifielder) error { return nil }); err != nil {
 			b.Fatal(err)
 		}
 		_ = s.Len()
@@ -196,12 +196,12 @@ func BenchmarkPushFieldsWithClb_Functional(b *testing.B) {
 
 func BenchmarkPushFieldsWithClb_BigSlice(b *testing.B) {
 	b.ReportAllocs()
-	fields := make([]unifielder.Unifielder, 1000)
+	fields := make([]unifields.Unifielder, 1000)
 	for i := range fields {
 		fields[i] = val.Int(i)
 	}
 	for range b.N {
-		s := unifielder.NewUnifielderStack()
+		s := unifields.NewUnifielderStack()
 		if err := s.PushFieldsWithClb(fields, nil); err != nil {
 			b.Fatal(err)
 		}

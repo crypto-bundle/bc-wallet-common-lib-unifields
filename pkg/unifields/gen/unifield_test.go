@@ -33,7 +33,6 @@ import (
 	"time"
 
 	"github.com/crypto-bundle/bc-wallet-common-lib-unifields/pkg/unifields/gen"
-	"github.com/crypto-bundle/bc-wallet-common-lib-unifields/pkg/unifields/unifielder"
 )
 
 func TestNewUnifieldAndField(t *testing.T) {
@@ -454,7 +453,7 @@ func TestUnifieldCloneErrorSharesValue(t *testing.T) {
 
 	u := gen.NewUnifield(gen.Err(errTest))
 
-	cloned := u.Clone()
+	cloned := u.Clone().(gen.Unifield) // the Clone contract guarantees the Unifield dynamic type
 
 	var got error
 	if err := cloned.MarshalToError(&got); err != nil {
@@ -502,6 +501,3 @@ func TestFieldIsEmpty(t *testing.T) {
 		})
 	}
 }
-
-// Compile-time check that the adapter is usable through the abstract type.
-var _ unifielder.Unifielder = gen.Unifield{}

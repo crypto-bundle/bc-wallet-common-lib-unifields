@@ -25,7 +25,7 @@
 // DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE
 // OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-package unifielder
+package unifields
 
 import "sync"
 
@@ -47,14 +47,14 @@ import "sync"
 //
 // # Usage Example
 //
-//	stack := unifielder.NewUnifielderStack()
-//	stack.Push(val.String("value"))                       // polymorphic (val implementation)
-//	stack.Push(gen.NewUnifield(gen.Int(200)))             // polymorphic (gen implementation)
-//	stack.PushWithClb(fld, func(field unifielder.Unifielder) error { ... }) // push with validation callback
-//	top := stack.GetTop()                                 // peek without removing
-//	popped := stack.Pop()                                 // remove and return top
-//	all := stack.PopN(3)                                  // pop up to 3 elements
-//	stack.Clear()                                         // empty the stack
+//	stack := unifields.NewUnifielderStack()
+//	stack.Push(val.String("value"))                  // polymorphic (val implementation)
+//	stack.Push(gen.NewUnifield(gen.Int(200)))        // polymorphic (gen implementation)
+//	stack.PushWithClb(fld, func(field unifields.Unifielder) error { ... }) // push with validation callback
+//	top := stack.GetTop()                            // peek without removing
+//	popped := stack.Pop()                            // remove and return top
+//	all := stack.PopN(3)                             // pop up to 3 elements
+//	stack.Clear()                                    // empty the stack
 type UnifielderStack struct {
 	items []Unifielder
 	mu    sync.RWMutex
@@ -81,7 +81,7 @@ func (s *UnifielderStack) pushNoLockWithClb(fld Unifielder, clb func(field Unifi
 		}
 	}
 
-	s.items = append(s.items, fld.Clone())
+	s.items = append(s.items, cloneUnifielder(fld))
 
 	return nil
 }
@@ -101,7 +101,7 @@ func (s *UnifielderStack) pushFieldsNoLockWithClb(fields []Unifielder, clb func(
 			}
 		}
 
-		cloned[i] = fields[i].Clone()
+		cloned[i] = cloneUnifielder(fields[i])
 	}
 
 	s.items = append(s.items, cloned...)
@@ -174,7 +174,7 @@ func (s *UnifielderStack) pop() Unifielder { //nolint:ireturn
 	}
 
 	idx := n - 1
-	result := s.items[idx].Clone()
+	result := cloneUnifielder(s.items[idx])
 	s.items = s.items[:idx]
 
 	return result
@@ -205,7 +205,7 @@ func (s *UnifielderStack) popNNolockInt(count int) []Unifielder {
 	if count >= len(s.items) {
 		result := make([]Unifielder, len(s.items))
 		for i := range s.items {
-			result[i] = s.items[i].Clone()
+			result[i] = cloneUnifielder(s.items[i])
 		}
 
 		s.items = s.items[:0]
@@ -217,7 +217,7 @@ func (s *UnifielderStack) popNNolockInt(count int) []Unifielder {
 
 	result := make([]Unifielder, count)
 	for i := startIdx; i < len(s.items); i++ {
-		result[i-startIdx] = s.items[i].Clone()
+		result[i-startIdx] = cloneUnifielder(s.items[i])
 	}
 
 	s.items = s.items[:startIdx]
@@ -297,7 +297,7 @@ func (s *UnifielderStack) flush() []Unifielder {
 
 	result := make([]Unifielder, n)
 	for i := range n {
-		result[i] = s.items[i].Clone()
+		result[i] = cloneUnifielder(s.items[i])
 	}
 
 	s.items = s.items[:0]

@@ -25,12 +25,12 @@
 // DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE
 // OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-package unifielder_test
+package unifields_test
 
 import (
 	"testing"
 
-	unifielder "github.com/crypto-bundle/bc-wallet-common-lib-unifields/pkg/unifields/unifielder"
+	unifields "github.com/crypto-bundle/bc-wallet-common-lib-unifields/pkg/unifields"
 	"github.com/crypto-bundle/bc-wallet-common-lib-unifields/pkg/unifields/val"
 )
 
@@ -38,7 +38,7 @@ import (
 func BenchmarkNewUnifielderList(b *testing.B) {
 	b.ReportAllocs()
 	for range b.N {
-		_ = unifielder.NewUnifielderList()
+		_ = unifields.NewUnifielderList()
 	}
 }
 
@@ -47,7 +47,7 @@ func BenchmarkUnifielderListAddSingle(b *testing.B) {
 	b.ReportAllocs()
 	fld := val.String("value")
 	for range b.N {
-		list := unifielder.NewUnifielderList()
+		list := unifields.NewUnifielderList()
 		list.Add(fld)
 	}
 }
@@ -55,14 +55,14 @@ func BenchmarkUnifielderListAddSingle(b *testing.B) {
 // BenchmarkUnifielderListAddAll10 measures bulk add of 10 elements.
 func BenchmarkUnifielderListAddAll10(b *testing.B) {
 	b.ReportAllocs()
-	items := []unifielder.Unifielder{
+	items := []unifields.Unifielder{
 		val.String("1"), val.Int(2), val.String("3"),
 		val.Int(4), val.String("5"), val.Uint(6),
 		val.Uint64(7), val.Float32(8.1), val.Float64(9.9),
 		val.String("last"),
 	}
 	for range b.N {
-		list := unifielder.NewUnifielderList()
+		list := unifields.NewUnifielderList()
 		list.AddAll(items)
 	}
 }
@@ -70,12 +70,12 @@ func BenchmarkUnifielderListAddAll10(b *testing.B) {
 // BenchmarkUnifielderListAddAll1000 measures bulk add of 1000 elements.
 func BenchmarkUnifielderListAddAll1000(b *testing.B) {
 	b.ReportAllocs()
-	items := make([]unifielder.Unifielder, 1000)
+	items := make([]unifields.Unifielder, 1000)
 	for j := range 1000 {
 		items[j] = val.String(string(rune(j)))
 	}
 	for range b.N {
-		list := unifielder.NewUnifielderList()
+		list := unifields.NewUnifielderList()
 		list.AddAll(items)
 	}
 }
@@ -83,13 +83,13 @@ func BenchmarkUnifielderListAddAll1000(b *testing.B) {
 // BenchmarkUnifielderListAddAllWithClbNilCallback measures bulk add with a nil callback.
 func BenchmarkUnifielderListAddAllWithClbNilCallback(b *testing.B) {
 	b.ReportAllocs()
-	items := make([]unifielder.Unifielder, 500)
+	items := make([]unifields.Unifielder, 500)
 	for i := range items {
 		items[i] = val.Int(i)
 	}
 	b.ResetTimer()
 	for range b.N {
-		list := unifielder.NewUnifielderList()
+		list := unifields.NewUnifielderList()
 		if err := list.AddAllWithClb(items, nil); err != nil {
 			b.Fatal(err)
 		}
@@ -100,14 +100,14 @@ func BenchmarkUnifielderListAddAllWithClbNilCallback(b *testing.B) {
 // BenchmarkUnifielderListAddAllWithClbFunctional measures bulk add with a functional callback.
 func BenchmarkUnifielderListAddAllWithClbFunctional(b *testing.B) {
 	b.ReportAllocs()
-	items := make([]unifielder.Unifielder, 500)
+	items := make([]unifields.Unifielder, 500)
 	for i := range items {
 		items[i] = val.Int(i)
 	}
 	b.ResetTimer()
 	for range b.N {
-		list := unifielder.NewUnifielderList()
-		if err := list.AddAllWithClb(items, func(field unifielder.Unifielder) error { return nil }); err != nil {
+		list := unifields.NewUnifielderList()
+		if err := list.AddAllWithClb(items, func(field unifields.Unifielder) error { return nil }); err != nil {
 			b.Fatal(err)
 		}
 		_ = list.Len()
@@ -121,7 +121,7 @@ func BenchmarkUnifielderListMergeTwoMediumLists(b *testing.B) {
 	srcB := newUnifielderListValue(50, "b")
 	b.ResetTimer()
 	for range b.N {
-		dst := unifielder.NewUnifielderList()
+		dst := unifields.NewUnifielderList()
 		dst.Merge(srcA)
 		dst.Merge(srcB)
 		_ = dst.Len()
@@ -135,7 +135,7 @@ func BenchmarkUnifielderListMergeWithClbNilCallback(b *testing.B) {
 	srcB := newUnifielderListValue(100, "b")
 	b.ResetTimer()
 	for range b.N {
-		dst := unifielder.NewUnifielderList()
+		dst := unifields.NewUnifielderList()
 		if err := dst.MergeWithClb(srcA, nil); err != nil {
 			b.Fatal(err)
 		}
@@ -153,11 +153,11 @@ func BenchmarkUnifielderListMergeWithClbFunctional(b *testing.B) {
 	srcB := newUnifielderListValue(100, "b")
 	b.ResetTimer()
 	for range b.N {
-		dst := unifielder.NewUnifielderList()
-		if err := dst.MergeWithClb(srcA, func(field unifielder.Unifielder) error { return nil }); err != nil {
+		dst := unifields.NewUnifielderList()
+		if err := dst.MergeWithClb(srcA, func(field unifields.Unifielder) error { return nil }); err != nil {
 			b.Fatal(err)
 		}
-		if err := dst.MergeWithClb(srcB, func(field unifielder.Unifielder) error { return nil }); err != nil {
+		if err := dst.MergeWithClb(srcB, func(field unifields.Unifielder) error { return nil }); err != nil {
 			b.Fatal(err)
 		}
 		_ = dst.Len()
@@ -212,7 +212,7 @@ func BenchmarkUnifielderListClearFastReset(b *testing.B) {
 	b.ReportAllocs()
 	b.ResetTimer()
 	for range b.N {
-		list := unifielder.NewUnifielderList()
+		list := unifields.NewUnifielderList()
 		for i := range 200 {
 			list.Add(val.Int(i))
 		}
@@ -221,8 +221,8 @@ func BenchmarkUnifielderListClearFastReset(b *testing.B) {
 }
 
 // newUnifielderListValue creates a UnifielderList with count string elements using the given prefix.
-func newUnifielderListValue(count int, prefix string) *unifielder.UnifielderList {
-	list := unifielder.NewUnifielderList()
+func newUnifielderListValue(count int, prefix string) *unifields.UnifielderList {
+	list := unifields.NewUnifielderList()
 	for range count {
 		list.Add(val.String(prefix))
 	}

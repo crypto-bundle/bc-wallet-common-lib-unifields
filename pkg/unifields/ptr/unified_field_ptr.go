@@ -32,8 +32,6 @@ import (
 	"fmt"
 	"sync"
 	"time"
-
-	unifielder "github.com/crypto-bundle/bc-wallet-common-lib-unifields/pkg/unifields/unifielder"
 )
 
 // valueType identifies the stored datatype inside an UnifieldPtr instance.
@@ -138,9 +136,6 @@ type UnifieldPtr struct { // alignment constrained by error+5*pointer types
 	type_ valueType  // discriminator tag — exactly one pointer is non-nil (or errP is set)
 }
 
-// Compile-time check that UnifieldPtr satisfies the shared unifielder.Unifielder interface.
-var _ unifielder.Unifielder = UnifieldPtr{}
-
 // unifieldPtrPool is a sync.Pool that reuses UnifieldPtr scratch structs across factory calls.
 // Each factory function obtains a scratch struct from the pool, resets it, fills exactly one
 // pointer field, and returns a value-copy to the caller. The scratch struct is returned to the
@@ -178,7 +173,10 @@ func (u *UnifieldPtr) resetToZero() {
 // references to the same underlying heap values. Modifications to those heap
 // values through one clone will be visible through the other — however, the
 // UnifieldPtr struct itself never exposes mutable APIs, so this is safe in practice.
-func (u UnifieldPtr) Clone() unifielder.Unifielder { //nolint:ireturn // intentionally returns interface for polymorphic collections
+// The returned value has the same dynamic type (UnifieldPtr) and satisfies the root
+// unifields.Unifielder interface — that interface declares Clone() any so this
+// package stays free of any import of the root package.
+func (u UnifieldPtr) Clone() any {
 	return u
 }
 

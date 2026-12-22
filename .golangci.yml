@@ -147,12 +147,6 @@ linters:
           - gosec
           - forcetypeassert
 
-      - path: unified_fields\.go
-        linters:
-          - cyclop
-          - exhaustruct_v5
-          - gosec
-
       - source: "^* "
         linters:
          - lll

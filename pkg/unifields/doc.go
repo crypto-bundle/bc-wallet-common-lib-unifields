@@ -25,13 +25,14 @@
 // DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE
 // OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-// Package unifields provides an immutable collection supporting val.Unifield, ptr.UnifieldPtr
-// and the generic gen.Field implementations.
+// Package unifields defines the shared Unifielder interface and the
+// implementation-agnostic collections of the library, and hosts the optional
+// val/ptr/gen typed field holder implementations as independent child packages.
 //
 // # Architecture Overview
 //
-// The unifields library offers three implementations for holding typed values, each optimised
-// for different trade-offs:
+// The unifields library offers three implementations for holding typed values, each
+// optimised for different trade-offs:
 //
 //	Value-based (pkg/unifields/val): zero allocations per field, ~56-byte struct.
 //	Use when allocation-free hot paths are critical.
@@ -45,23 +46,40 @@
 //	compile time. Error values use the dedicated gen.Err factory (interfaces with methods
 //	cannot be union constraint terms).
 //
-// The val and ptr implementations implement the [Unifielder] interface directly, and the
-// gen implementation implements it through the gen.Unifield adapter (gen.NewUnifield),
+// The val and ptr implementations satisfy the [Unifielder] interface directly, and the
+// gen implementation satisfies it through the gen.Unifield adapter (gen.NewUnifield),
 // allowing all three to be mixed freely inside a single polymorphic collection. The
-// unifielder package itself provides the only collections of the library —
-// ([UnifielderStack], [UnifielderList]) — which operate purely on the [Unifielder]
-// interface without depending on any concrete implementation package and without pooling
-// behavior. For new code, prefer [UnifielderList] over the legacy [Unifields] type.
+// implementations are deliberately independent "pick-and-choose" options: not a single
+// file in val/, ptr/ or gen/ imports this root package (nor any other package of the
+// library), so consumers pay for only the implementation they import. Interface
+// satisfaction is structural and is verified on the root side — the root tests import
+// the children (see unifielder_consistency_test.go).
+//
+// This root package defines the [Unifielder] interface itself and the only collections
+// of the library — ([UnifielderStack], [UnifielderList]) — which operate purely on the
+// [Unifielder] interface without depending on any concrete implementation package and
+// without pooling behavior.
+//
+// # The Unifielder interface and Clone() any
+//
+// [Unifielder] declares Clone() any instead of Clone() Unifielder. In Go a method
+// returning the interface type cannot be implemented without importing the interface's
+// package, which would force every implementation to import this root package and would
+// destroy the independence property described above. The contract is fixed instead:
+// Clone returns a new value of the same dynamic type that satisfies [Unifielder]. The
+// collections rely on it through the cloneUnifielder helper (type assertion with a
+// fallback to the original field), and consumers can assert results back to their
+// concrete type: f.Clone().(val.Unifield), and so on.
 //
 // # Creating Typed Values
 //
-// Each sub-package provides factory functions that create typed value containers.
-// Factory functions accept only a typed value (the previous key parameter has been removed):
+// Each implementation package provides factory functions that create typed value
+// containers. Factory functions accept only a typed value:
 //
 //	import (
-//	    "github.com/crypto-bundle/bc-wallet-common-lib-unifields/pkg/unifields"
 //	    "github.com/crypto-bundle/bc-wallet-common-lib-unifields/pkg/unifields/val"
 //	    "github.com/crypto-bundle/bc-wallet-common-lib-unifields/pkg/unifields/ptr"
+//	    "github.com/crypto-bundle/bc-wallet-common-lib-unifields/pkg/unifields/gen"
 //	)
 //
 //	// Value-based (zero alloc)
@@ -78,19 +96,19 @@
 //
 // # Reading values
 //
-// Each factory function has corresponding typed methods prefixed with MarshalTo. These methods
-// copy the stored value into a caller-provided pointer:
+// Each factory function has corresponding typed methods prefixed with MarshalTo. These
+// methods copy the stored value into a caller-provided pointer:
 //
 //	var val int
 //	if err := f2.MarshalToInt(&val); err != nil {
 //	    // handle type mismatch
 //	}
 //
-// If the container holds a different type than expected, MarshalTo returns a descriptive error.
-// Passing a nil destination pointer also returns an error.
+// If the container holds a different type than expected, MarshalTo returns a descriptive
+// error. Passing a nil destination pointer also returns an error.
 //
-// The generic implementation reads values through the gen.MarshalTo generic function or the
-// same typed MarshalTo* methods:
+// The generic implementation reads values through the gen.MarshalTo generic function or
+// the same typed MarshalTo* methods:
 //
 //	var code int
 //	if err := gen.MarshalTo(f5, &code); err != nil {
@@ -99,59 +117,40 @@
 //
 // # Cloning
 //
-// Clone returns a shallow copy implementing [Unifielder]. Modifying the original after cloning
-// does not affect the clone's stored values (for val types; ptr types share the same underlying
-// pointers).
+// Clone returns a shallow copy. Modifying the original after cloning does not affect
+// the clone's stored values (for val types; ptr types share the same underlying
+// pointers). The result is returned as any — see "The Unifielder interface and
+// Clone() any" above.
 //
 // ## Collections
 //
-// All collections of the library live in the unifielder package and operate on the
+// All collections of the library live in this root package and operate on the
 // [Unifielder] interface. Create fields with the factories of any implementation
 // (val.String(...), ptr.Int(...), gen.NewUnifield(gen.New[T]), ...) and pass them to
 // Push/Add — the collections do not provide typed pushers/adders. Note that gen.Field
-// itself does not satisfy [Unifielder]; it must be wrapped with the gen.Unifield adapter.
+// itself does not satisfy [Unifielder]; it must be wrapped with the gen.Unifield
+// adapter.
 //
 // ### Implementation-agnostic collections (UnifielderStack, UnifielderList)
 //
-// The unifielder package provides thread-safe collections over the [Unifielder]
-// interface, without depending on the val/ptr/gen packages and without pooling behavior:
+// The root package provides thread-safe collections over the [Unifielder] interface,
+// without depending on the val/ptr/gen packages and without pooling behavior:
 //
-//	stack := unifielder.NewUnifielderStack()  // LIFO: Push/PushWithClb/PushFields/PushFieldsWithClb/Pop/PopField/PopN/Flush/Clear/Len/GetTop/Peek
-//	list := unifielder.NewUnifielderList()    // ordered list: Add/AddWithClb/AddAll/AddAllWithClb/Merge/MergeWithClb/GetAfter/RemoveAfter/RemoveBefore/Clear/Len/Items
+//	stack := unifields.NewUnifielderStack()  // LIFO: Push/PushWithClb/PushFields/PushFieldsWithClb/Pop/PopField/PopN/Flush/Clear/Len/GetTop/Peek
+//	list := unifields.NewUnifielderList()    // ordered list: Add/AddWithClb/AddAll/AddAllWithClb/Merge/MergeWithClb/GetAfter/RemoveAfter/RemoveBefore/Clear/Len/Items
 //
 //	stack.Push(val.String("value"))
 //	list.Add(gen.NewUnifield(gen.New(200))) // gen.Field alone does not satisfy Unifielder — wrap it with the gen.Unifield adapter
 //
 // Stored items are cloned on save, Pop/PopN/Flush return clones, and Flush returns the
-// values in insertion order (oldest first). The callback in *WithClb variants runs BEFORE
-// clone/append — a callback error aborts the operation, bulk variants are all-or-nothing
-// via an intermediate clone buffer, and a nil callback is a no-op. Empty reads return nil
-// (Items returns an empty slice).
-// GetTop/Peek (stack) and GetAfter/Items (list) return the stored elements WITHOUT cloning
-// — the caller must not mutate them. Removed elements are never pooled; they become regular
-// GC garbage. Merge/MergeWithClb read the source under the source's own read lock —
-// self-merge deadlocks (non-reentrant mutex).
-//
-// Convenience aliases exist in both val (val.UnifielderStack, val.UnifielderList)
-// and the parent unifields package (unifields.UnifielderStack, unifields.UnifielderList),
-// so the collections can be discovered and used without importing the unifielder
-// sub-package directly.
-//
-// ### Unifields (deprecated)
-//
-// The legacy [Unifields] type remains for backward compatibility. It is an immutable
-// collection supporting both val.Unifield and ptr.UnifieldPtr:
-//
-//	cols := unifields.NewUnifields()
-//	cols.Add(val.String("alice"))       // val.Unifield via Unifielder
-//	cols.Add(ptr.Int(42))               // ptr.UnifieldPtr via Unifielder
-//
-// Available methods:
-//   - NewUnifields() — creates an empty collection
-//   - Add(fld Unifielder) — adds a cloned Unifielder (supports both val and ptr)
-//   - AddAll(flds []Unifielder) — bulk adds cloned Unifielders
-//   - Len() — returns item count
-//   - Items() — returns read-only copy of stored items
+// values in insertion order (oldest first). The callback in *WithClb variants runs
+// BEFORE clone/append — a callback error aborts the operation, bulk variants are
+// all-or-nothing via an intermediate clone buffer, and a nil callback is a no-op.
+// Empty reads return nil (Items returns an empty slice).
+// GetTop/Peek (stack) and GetAfter/Items (list) return the stored elements WITHOUT
+// cloning — the caller must not mutate them. Removed elements are never pooled; they
+// become regular GC garbage. Merge/MergeWithClb read the source under the source's own
+// read lock — self-merge deadlocks (non-reentrant mutex).
 //
 // # Choosing Between val, ptr and gen
 //
@@ -179,15 +178,15 @@
 //
 // ### Memory pool (`sync.Pool`)
 //
-// All three implementations obtain a package-level sync.Pool scratch struct per factory call:
-// the factory fills the scratch, copies it out by value and never exposes pool instances to
-// consumers, so the immutability of the returned value-copies is unaffected. The ptr and gen
-// factories return the scratch to the pool before the call completes (copy-out always
-// precedes the pool return — otherwise a concurrent factory could overwrite the scratch
-// while it is being copied); the val factory lets the abandoned scratch be reclaimed by the
-// GC. Consumers own the returned copies, must NOT manually manage pool lifecycle, and
-// cannot put returned fields back into a pool. Removed or popped collection items become
-// regular GC garbage when unreferenced.
+// All three implementations obtain a package-level sync.Pool scratch struct per factory
+// call: the factory fills the scratch, copies it out by value and never exposes pool
+// instances to consumers, so the immutability of the returned value-copies is
+// unaffected. The ptr and gen factories return the scratch to the pool before the call
+// completes (copy-out always precedes the pool return — otherwise a concurrent factory
+// could overwrite the scratch while it is being copied); the val factory lets the
+// abandoned scratch be reclaimed by the GC. Consumers own the returned copies, must
+// NOT manually manage pool lifecycle, and cannot put returned fields back into a pool.
+// Removed or popped collection items become regular GC garbage when unreferenced.
 //
 // | Operation       | Pool usage                                    | Clone? | Return to pool? |
 // |-----------------|-----------------------------------------------|--------|-----------------|
@@ -209,25 +208,20 @@
 // ```text
 // pkg/unifields/
 // ├── doc.go                        → Package-level godoc + AI reference
-// ├── unified_field.go              → Type alias (Unifield = val.Unifield) + 15 factory wrappers + UnifielderStack/UnifielderList aliases
-// ├── unified_fields.go             → Deprecated Unifields collection + Unifielder interface alias
-// ├── unified_fields_test.go        → Collection tests (polymorphic val/ptr)
-// └── unifielder/
-//
-//	├── common.go               → Unifielder interface definition
-//	├── stack.go                → UnifielderStack — impl-agnostic LIFO stack (thread-safe)
-//	├── stack_test.go           → UnifielderStack unit tests (+ concurrent tests)
-//	├── stack_benchmark_test.go → UnifielderStack benchmarks
-//	├── list.go                 → UnifielderList — impl-agnostic ordered list (thread-safe)
-//	├── list_test.go            → UnifielderList unit tests (+ concurrent tests)
-//	└── list_benchmark_test.go  → UnifielderList benchmarks
-//
+// ├── unifielder.go                 → Unifielder interface definition + cloneUnifielder helper
+// ├── stack.go                      → UnifielderStack — impl-agnostic LIFO stack (thread-safe)
+// ├── list.go                       → UnifielderList — impl-agnostic ordered list (thread-safe)
+// ├── unifielder_consistency_test.go → Cross-implementation consistency tests + compile-time interface assertions
+// ├── stack_test.go                 → UnifielderStack unit tests (+ concurrent tests)
+// ├── stack_benchmark_test.go       → UnifielderStack benchmarks
+// ├── list_test.go                  → UnifielderList unit tests (+ concurrent tests)
+// ├── list_benchmark_test.go        → UnifielderList benchmarks
+// │
 // └─️ val/
 //
 //	├── unified_field.go          → Unifield type, factories, Clone(), MarshalTo*
 //	├── unified_field_test.go     → Unifield unit tests
-//	├── unified_field_benchmark_test.go → Benchmarks (factory, clone, marshal)
-//	└── aliases.go                → Aliases for unifielder.UnifielderStack / unifielder.UnifielderList
+//	└── unified_field_benchmark_test.go → Benchmarks (factory, clone, marshal)
 //
 // └─️ ptr/
 //
@@ -246,17 +240,21 @@
 //
 // ```
 //
+// Dependency rule: val/, ptr/ and gen/ import NOTHING from this module — they are
+// independent leaf packages. The root package does not import them either (only its
+// tests do). There is no unifielder/ sub-package anymore.
+//
 // ### Key types and interfaces
 //
 // | Type/Interface | Purpose                             | Location               |
 // |----------------|-------------------------------------|------------------------|
-// | Unifield       | Single typed value    | pkg/unifields/val/     |
-// | UnifieldPtr    | Single typed value (pointer)  | pkg/unifields/ptr/     |
-// | gen.Field      | Single typed value (generic)      | pkg/unifields/gen/     |
-// | Unifielder     | Interface for polymorphic storage   | pkg/unifields/unifielder/ |
-// | UnifielderStack | Impl-agnostic LIFO stack          | pkg/unifields/unifielder/ |
-// | UnifielderList | Impl-agnostic ordered list          | pkg/unifields/unifielder/ |
-// | Unifields      | Immutable collection (deprecated)   | pkg/unifields/         |
+// | Unifielder     | Interface for polymorphic storage   | pkg/unifields/ (root)  |
+// | UnifielderStack | Impl-agnostic LIFO stack          | pkg/unifields/ (root)  |
+// | UnifielderList | Impl-agnostic ordered list          | pkg/unifields/ (root)  |
+// | Unifield       | Single typed value                  | pkg/unifields/val/     |
+// | UnifieldPtr    | Single typed value (pointer)        | pkg/unifields/ptr/     |
+// | gen.Field      | Single typed value (generic)        | pkg/unifields/gen/     |
+// | gen.Unifield   | Adapter of gen.Field to Unifielder  | pkg/unifields/gen/     |
 // | valueType      | Discriminator enum                  | internal to val/ & ptr/ (absent in gen/) |
 //
 // ### Supported types & API table
@@ -279,8 +277,8 @@
 // | error | Err(val error) | Err(val error) | MarshalToError(*error) | — |
 // | time.Time | Time(val time.Time) | New[time.Time]/Time | MarshalToTime(*time.Time) | MarshalTo[time.Time] |
 //
-// Collections have no typed adders/pushers: create fields with the factories above and pass
-// them to [unifielder.UnifielderStack.Push] / [unifielder.UnifielderList.Add].
+// Collections have no typed adders/pushers: create fields with the factories above and
+// pass them to [UnifielderStack.Push] / [UnifielderList.Add].
 //
 // ### Extension points (adding a new basic type)
 //

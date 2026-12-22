@@ -25,7 +25,7 @@
 // DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE
 // OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-package unifielder_test
+package unifields_test
 
 import (
 	"errors"
@@ -34,8 +34,8 @@ import (
 	"testing"
 	"time"
 
+	unifields "github.com/crypto-bundle/bc-wallet-common-lib-unifields/pkg/unifields"
 	"github.com/crypto-bundle/bc-wallet-common-lib-unifields/pkg/unifields/gen"
-	unifielder "github.com/crypto-bundle/bc-wallet-common-lib-unifields/pkg/unifields/unifielder"
 	"github.com/crypto-bundle/bc-wallet-common-lib-unifields/pkg/unifields/val"
 )
 
@@ -44,12 +44,12 @@ var errListCallbackAbort = errors.New("callback abort")
 // fakeField is a test double proving that the list stores a Clone() of each
 // added element instead of the passed instance.
 type fakeField struct {
-	unifielder.Unifielder
+	unifields.Unifielder
 	value  string
 	clones int
 }
 
-func (f *fakeField) Clone() unifielder.Unifielder { //nolint:ireturn // test double mirrors the interface contract
+func (f *fakeField) Clone() any {
 	f.clones++
 
 	clone := *f
@@ -63,7 +63,7 @@ func (f *fakeField) MarshalToStr(dst *string) error {
 	return nil
 }
 
-func assertListLen(t *testing.T, list *unifielder.UnifielderList, expectLen int) {
+func assertListLen(t *testing.T, list *unifields.UnifielderList, expectLen int) {
 	t.Helper()
 
 	if list.Len() != expectLen {
@@ -78,7 +78,7 @@ func assertListLen(t *testing.T, list *unifielder.UnifielderList, expectLen int)
 func TestNewUnifielderList(t *testing.T) {
 	t.Parallel()
 
-	list := unifielder.NewUnifielderList()
+	list := unifields.NewUnifielderList()
 	if list == nil {
 		t.Fatal("expected non-nil list")
 	}
@@ -96,18 +96,18 @@ func TestUnifielderList_Add(t *testing.T) {
 
 	testCases := []struct {
 		name   string
-		fields []unifielder.Unifielder
+		fields []unifields.Unifielder
 	}{
-		{name: "single element", fields: []unifielder.Unifielder{val.String("one")}},
-		{name: "multiple elements", fields: []unifielder.Unifielder{val.String("one"), val.Int(2), val.Float64(3.0)}},
-		{name: "duplicate values", fields: []unifielder.Unifielder{val.String("dup"), val.String("dup")}},
+		{name: "single element", fields: []unifields.Unifielder{val.String("one")}},
+		{name: "multiple elements", fields: []unifields.Unifielder{val.String("one"), val.Int(2), val.Float64(3.0)}},
+		{name: "duplicate values", fields: []unifields.Unifielder{val.String("dup"), val.String("dup")}},
 	}
 
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			list := unifielder.NewUnifielderList()
+			list := unifields.NewUnifielderList()
 			for _, fld := range tc.fields {
 				list.Add(fld)
 			}
@@ -134,10 +134,10 @@ func TestUnifielderList_Add(t *testing.T) {
 func TestUnifielderList_AddWithClb_Normal(t *testing.T) {
 	t.Parallel()
 
-	list := unifielder.NewUnifielderList()
+	list := unifields.NewUnifielderList()
 
 	called := 0
-	err := list.AddWithClb(val.Int(42), func(field unifielder.Unifielder) error {
+	err := list.AddWithClb(val.Int(42), func(field unifields.Unifielder) error {
 		called++
 
 		var got int
@@ -166,9 +166,9 @@ func TestUnifielderList_AddWithClb_AbortOnError(t *testing.T) {
 
 	testCases := []struct {
 		name string
-		clb  func(field unifielder.Unifielder) error
+		clb  func(field unifields.Unifielder) error
 	}{
-		{name: "abort error", clb: func(field unifielder.Unifielder) error { return errListCallbackAbort }},
+		{name: "abort error", clb: func(field unifields.Unifielder) error { return errListCallbackAbort }},
 		{name: "nil callback is a no-op", clb: nil},
 	}
 
@@ -176,7 +176,7 @@ func TestUnifielderList_AddWithClb_AbortOnError(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			list := unifielder.NewUnifielderList()
+			list := unifields.NewUnifielderList()
 			err := list.AddWithClb(val.String("value"), tc.clb)
 			if tc.clb == nil {
 				if err != nil {
@@ -208,11 +208,11 @@ func TestUnifielderList_AddAll(t *testing.T) {
 
 	testCases := []struct {
 		name      string
-		fields    []unifielder.Unifielder
+		fields    []unifields.Unifielder
 		expectLen int
 	}{
-		{name: "multiple elements", fields: []unifielder.Unifielder{val.String("one"), val.Int(2), val.Float64(3.0)}, expectLen: 3},
-		{name: "empty slice is a no-op", fields: []unifielder.Unifielder{}, expectLen: 0},
+		{name: "multiple elements", fields: []unifields.Unifielder{val.String("one"), val.Int(2), val.Float64(3.0)}, expectLen: 3},
+		{name: "empty slice is a no-op", fields: []unifields.Unifielder{}, expectLen: 0},
 		{name: "nil slice is a no-op", fields: nil, expectLen: 0},
 	}
 
@@ -220,7 +220,7 @@ func TestUnifielderList_AddAll(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			list := unifielder.NewUnifielderList()
+			list := unifields.NewUnifielderList()
 			list.AddAll(tc.fields)
 			if list.Len() != tc.expectLen {
 				t.Fatalf("expected Len() == %d, got %d", tc.expectLen, list.Len())
@@ -232,11 +232,11 @@ func TestUnifielderList_AddAll(t *testing.T) {
 func TestUnifielderList_AddAllWithClb_Normal(t *testing.T) {
 	t.Parallel()
 
-	list := unifielder.NewUnifielderList()
-	fields := []unifielder.Unifielder{val.String("x"), val.Int(7), val.Float64(1.5)}
+	list := unifields.NewUnifielderList()
+	fields := []unifields.Unifielder{val.String("x"), val.Int(7), val.Float64(1.5)}
 
 	called := 0
-	err := list.AddAllWithClb(fields, func(field unifielder.Unifielder) error {
+	err := list.AddAllWithClb(fields, func(field unifields.Unifielder) error {
 		called++
 
 		return nil
@@ -257,17 +257,17 @@ func TestUnifielderList_AddAllWithClb_AllOrNothing(t *testing.T) {
 
 	testCases := []struct {
 		name      string
-		fields    []unifielder.Unifielder
-		clb       func(field unifielder.Unifielder) error
+		fields    []unifields.Unifielder
+		clb       func(field unifields.Unifielder) error
 		expectLen int
 	}{
 		{
 			name:   "abort on second element adds nothing",
-			fields: []unifielder.Unifielder{val.String("ok"), val.String("fail"), val.String("skip")},
-			clb: func() func(field unifielder.Unifielder) error {
+			fields: []unifields.Unifielder{val.String("ok"), val.String("fail"), val.String("skip")},
+			clb: func() func(field unifields.Unifielder) error {
 				callOrder := 0
 
-				return func(field unifielder.Unifielder) error {
+				return func(field unifields.Unifielder) error {
 					callOrder++
 					if callOrder == 2 {
 						return errListCallbackAbort
@@ -280,20 +280,20 @@ func TestUnifielderList_AddAllWithClb_AllOrNothing(t *testing.T) {
 		},
 		{
 			name:      "nil callback is a no-op",
-			fields:    []unifielder.Unifielder{val.String("a"), val.Int(1)},
+			fields:    []unifields.Unifielder{val.String("a"), val.Int(1)},
 			clb:       nil,
 			expectLen: 2,
 		},
 		{
 			name:      "empty input is a no-op",
-			fields:    []unifielder.Unifielder{},
-			clb:       func(field unifielder.Unifielder) error { return nil },
+			fields:    []unifields.Unifielder{},
+			clb:       func(field unifields.Unifielder) error { return nil },
 			expectLen: 0,
 		},
 		{
 			name:      "nil input is a no-op",
 			fields:    nil,
-			clb:       func(field unifielder.Unifielder) error { return nil },
+			clb:       func(field unifields.Unifielder) error { return nil },
 			expectLen: 0,
 		},
 	}
@@ -302,7 +302,7 @@ func TestUnifielderList_AddAllWithClb_AllOrNothing(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			list := unifielder.NewUnifielderList()
+			list := unifields.NewUnifielderList()
 			err := list.AddAllWithClb(tc.fields, tc.clb)
 			if tc.name == "abort on second element adds nothing" {
 				if !errors.Is(err, errListCallbackAbort) {
@@ -327,13 +327,13 @@ func TestUnifielderList_Merge(t *testing.T) {
 
 	testCases := []struct {
 		name      string
-		setupSrc  func() *unifielder.UnifielderList
+		setupSrc  func() *unifields.UnifielderList
 		expectLen int
 	}{
 		{
 			name: "two non-empty lists",
-			setupSrc: func() *unifielder.UnifielderList {
-				src := unifielder.NewUnifielderList()
+			setupSrc: func() *unifields.UnifielderList {
+				src := unifields.NewUnifielderList()
 				src.Add(val.String("b"))
 				src.Add(val.Int(2))
 
@@ -343,12 +343,12 @@ func TestUnifielderList_Merge(t *testing.T) {
 		},
 		{
 			name:      "nil source is a no-op",
-			setupSrc:  func() *unifielder.UnifielderList { return nil },
+			setupSrc:  func() *unifields.UnifielderList { return nil },
 			expectLen: 2,
 		},
 		{
 			name:      "empty source is a no-op",
-			setupSrc:  func() *unifielder.UnifielderList { return unifielder.NewUnifielderList() },
+			setupSrc:  func() *unifields.UnifielderList { return unifields.NewUnifielderList() },
 			expectLen: 2,
 		},
 	}
@@ -357,7 +357,7 @@ func TestUnifielderList_Merge(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			dst := unifielder.NewUnifielderList()
+			dst := unifields.NewUnifielderList()
 			dst.Add(val.String("a"))
 			dst.Add(val.Int(1))
 
@@ -372,11 +372,11 @@ func TestUnifielderList_Merge(t *testing.T) {
 func TestUnifielderList_Merge_SourceUntouched(t *testing.T) {
 	t.Parallel()
 
-	src := unifielder.NewUnifielderList()
+	src := unifields.NewUnifielderList()
 	src.Add(val.String("s1"))
 	src.Add(val.Int(10))
 
-	dst := unifielder.NewUnifielderList()
+	dst := unifields.NewUnifielderList()
 	dst.Add(val.String("d1"))
 	dst.Merge(src)
 
@@ -398,38 +398,38 @@ func TestUnifielderList_MergeWithClb(t *testing.T) {
 
 	testCases := []struct {
 		name      string
-		setupSrc  func() *unifielder.UnifielderList
-		clb       func(abortAt int) func(field unifielder.Unifielder) error
+		setupSrc  func() *unifields.UnifielderList
+		clb       func(abortAt int) func(field unifields.Unifielder) error
 		expectLen int
 	}{
 		{
 			name: "normal merge",
-			setupSrc: func() *unifielder.UnifielderList {
-				src := unifielder.NewUnifielderList()
+			setupSrc: func() *unifields.UnifielderList {
+				src := unifields.NewUnifielderList()
 				src.Add(val.String("from-src"))
 				src.Add(val.Int(99))
 
 				return src
 			},
-			clb: func(int) func(field unifielder.Unifielder) error {
-				return func(field unifielder.Unifielder) error { return nil }
+			clb: func(int) func(field unifields.Unifielder) error {
+				return func(field unifields.Unifielder) error { return nil }
 			},
 			expectLen: 3,
 		},
 		{
 			name: "all-or-nothing abort",
-			setupSrc: func() *unifielder.UnifielderList {
-				src := unifielder.NewUnifielderList()
+			setupSrc: func() *unifields.UnifielderList {
+				src := unifields.NewUnifielderList()
 				src.Add(val.String("ok"))
 				src.Add(val.String("fail"))
 				src.Add(val.String("skip"))
 
 				return src
 			},
-			clb: func(int) func(field unifielder.Unifielder) error {
+			clb: func(int) func(field unifields.Unifielder) error {
 				callOrder := 0
 
-				return func(field unifielder.Unifielder) error {
+				return func(field unifields.Unifielder) error {
 					callOrder++
 					if callOrder == 2 {
 						return errListCallbackAbort
@@ -442,17 +442,17 @@ func TestUnifielderList_MergeWithClb(t *testing.T) {
 		},
 		{
 			name:     "nil source is a no-op",
-			setupSrc: func() *unifielder.UnifielderList { return nil },
-			clb: func(int) func(field unifielder.Unifielder) error {
-				return func(field unifielder.Unifielder) error { return nil }
+			setupSrc: func() *unifields.UnifielderList { return nil },
+			clb: func(int) func(field unifields.Unifielder) error {
+				return func(field unifields.Unifielder) error { return nil }
 			},
 			expectLen: 1,
 		},
 		{
 			name:     "empty source is a no-op",
-			setupSrc: func() *unifielder.UnifielderList { return unifielder.NewUnifielderList() },
-			clb: func(int) func(field unifielder.Unifielder) error {
-				return func(field unifielder.Unifielder) error { return nil }
+			setupSrc: func() *unifields.UnifielderList { return unifields.NewUnifielderList() },
+			clb: func(int) func(field unifields.Unifielder) error {
+				return func(field unifields.Unifielder) error { return nil }
 			},
 			expectLen: 1,
 		},
@@ -462,7 +462,7 @@ func TestUnifielderList_MergeWithClb(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			dst := unifielder.NewUnifielderList()
+			dst := unifields.NewUnifielderList()
 			dst.Add(val.String("existing"))
 
 			err := dst.MergeWithClb(tc.setupSrc(), tc.clb(0))
@@ -483,11 +483,11 @@ func TestUnifielderList_MergeWithClb(t *testing.T) {
 func TestUnifielderList_MergeWithClb_NilCallback(t *testing.T) {
 	t.Parallel()
 
-	src := unifielder.NewUnifielderList()
+	src := unifields.NewUnifielderList()
 	src.Add(val.String("a"))
 	src.Add(val.Int(1))
 
-	dst := unifielder.NewUnifielderList()
+	dst := unifields.NewUnifielderList()
 	err := dst.MergeWithClb(src, nil)
 	if err != nil {
 		t.Fatalf("unexpected error for nil callback: %v", err)
@@ -522,7 +522,7 @@ func TestUnifielderList_GetAfter(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			list := unifielder.NewUnifielderList()
+			list := unifields.NewUnifielderList()
 			for range tc.size {
 				list.Add(val.String("v"))
 			}
@@ -552,32 +552,32 @@ func TestUnifielderList_RemoveAfterRemoveBefore(t *testing.T) {
 
 	testCases := []struct {
 		name      string
-		action    func(list *unifielder.UnifielderList, index uint)
+		action    func(list *unifields.UnifielderList, index uint)
 		size      int
 		index     uint
 		expectLen int
 	}{
 		// RemoveAfter keeps elements up to and including index.
-		{name: "RemoveAfter keep head only", action: (*unifielder.UnifielderList).RemoveAfter, size: 3, index: 0, expectLen: 1},
-		{name: "RemoveAfter last index keeps everything", action: (*unifielder.UnifielderList).RemoveAfter, size: 3, index: 2, expectLen: 3},
-		{name: "RemoveAfter index equals len is a no-op", action: (*unifielder.UnifielderList).RemoveAfter, size: 2, index: 2, expectLen: 2},
-		{name: "RemoveAfter index beyond len is a no-op", action: (*unifielder.UnifielderList).RemoveAfter, size: 1, index: 999, expectLen: 1},
-		{name: "RemoveAfter single element index zero", action: (*unifielder.UnifielderList).RemoveAfter, size: 1, index: 0, expectLen: 1},
-		{name: "RemoveAfter empty list", action: (*unifielder.UnifielderList).RemoveAfter, size: 0, index: 0, expectLen: 0},
+		{name: "RemoveAfter keep head only", action: (*unifields.UnifielderList).RemoveAfter, size: 3, index: 0, expectLen: 1},
+		{name: "RemoveAfter last index keeps everything", action: (*unifields.UnifielderList).RemoveAfter, size: 3, index: 2, expectLen: 3},
+		{name: "RemoveAfter index equals len is a no-op", action: (*unifields.UnifielderList).RemoveAfter, size: 2, index: 2, expectLen: 2},
+		{name: "RemoveAfter index beyond len is a no-op", action: (*unifields.UnifielderList).RemoveAfter, size: 1, index: 999, expectLen: 1},
+		{name: "RemoveAfter single element index zero", action: (*unifields.UnifielderList).RemoveAfter, size: 1, index: 0, expectLen: 1},
+		{name: "RemoveAfter empty list", action: (*unifields.UnifielderList).RemoveAfter, size: 0, index: 0, expectLen: 0},
 		// RemoveBefore drops elements before index, keeping elements from index onwards.
-		{name: "RemoveBefore keep tail only", action: (*unifielder.UnifielderList).RemoveBefore, size: 3, index: 2, expectLen: 1},
-		{name: "RemoveBefore index zero is a no-op", action: (*unifielder.UnifielderList).RemoveBefore, size: 2, index: 0, expectLen: 2},
-		{name: "RemoveBefore index equals len is a no-op", action: (*unifielder.UnifielderList).RemoveBefore, size: 1, index: 1, expectLen: 1},
-		{name: "RemoveBefore index beyond len is a no-op", action: (*unifielder.UnifielderList).RemoveBefore, size: 1, index: 999, expectLen: 1},
-		{name: "RemoveBefore single element index zero", action: (*unifielder.UnifielderList).RemoveBefore, size: 1, index: 0, expectLen: 1},
-		{name: "RemoveBefore empty list", action: (*unifielder.UnifielderList).RemoveBefore, size: 0, index: 0, expectLen: 0},
+		{name: "RemoveBefore keep tail only", action: (*unifields.UnifielderList).RemoveBefore, size: 3, index: 2, expectLen: 1},
+		{name: "RemoveBefore index zero is a no-op", action: (*unifields.UnifielderList).RemoveBefore, size: 2, index: 0, expectLen: 2},
+		{name: "RemoveBefore index equals len is a no-op", action: (*unifields.UnifielderList).RemoveBefore, size: 1, index: 1, expectLen: 1},
+		{name: "RemoveBefore index beyond len is a no-op", action: (*unifields.UnifielderList).RemoveBefore, size: 1, index: 999, expectLen: 1},
+		{name: "RemoveBefore single element index zero", action: (*unifields.UnifielderList).RemoveBefore, size: 1, index: 0, expectLen: 1},
+		{name: "RemoveBefore empty list", action: (*unifields.UnifielderList).RemoveBefore, size: 0, index: 0, expectLen: 0},
 	}
 
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			list := unifielder.NewUnifielderList()
+			list := unifields.NewUnifielderList()
 			for i := range tc.size {
 				list.Add(val.Int(i))
 			}
@@ -591,7 +591,7 @@ func TestUnifielderList_RemoveAfterRemoveBefore(t *testing.T) {
 func TestUnifielderList_RemoveBefore_KeepsCorrectTail(t *testing.T) {
 	t.Parallel()
 
-	list := unifielder.NewUnifielderList()
+	list := unifields.NewUnifielderList()
 	list.Add(val.String("1"))
 	list.Add(val.String("2"))
 	list.Add(val.String("3"))
@@ -618,7 +618,7 @@ func TestUnifielderList_RemoveBefore_KeepsCorrectTail(t *testing.T) {
 func TestUnifielderList_Clear(t *testing.T) {
 	t.Parallel()
 
-	list := unifielder.NewUnifielderList()
+	list := unifields.NewUnifielderList()
 	list.Add(val.String("1"))
 	list.Add(val.Int(2))
 	list.Clear()
@@ -636,7 +636,7 @@ func TestUnifielderList_Clear(t *testing.T) {
 func TestUnifielderList_Len(t *testing.T) {
 	t.Parallel()
 
-	list := unifielder.NewUnifielderList()
+	list := unifields.NewUnifielderList()
 	if list.Len() != 0 {
 		t.Fatalf("expected Len() == 0, got %d", list.Len())
 	}
@@ -646,7 +646,7 @@ func TestUnifielderList_Len(t *testing.T) {
 		t.Fatalf("expected Len() == 1, got %d", list.Len())
 	}
 
-	list.AddAll([]unifielder.Unifielder{val.Int(1), val.Float64(2.0)})
+	list.AddAll([]unifields.Unifielder{val.Int(1), val.Float64(2.0)})
 	if list.Len() != 3 {
 		t.Fatalf("expected Len() == 3, got %d", list.Len())
 	}
@@ -655,7 +655,7 @@ func TestUnifielderList_Len(t *testing.T) {
 func TestUnifielderList_Items(t *testing.T) {
 	t.Parallel()
 
-	list := unifielder.NewUnifielderList()
+	list := unifields.NewUnifielderList()
 	items := list.Items()
 	if len(items) != 0 {
 		t.Fatalf("expected empty items on empty list, got %d", len(items))
@@ -690,7 +690,7 @@ func TestUnifielderList_Add_StoresClone(t *testing.T) {
 	t.Parallel()
 
 	original := &fakeField{value: "original"}
-	list := unifielder.NewUnifielderList()
+	list := unifields.NewUnifielderList()
 	list.Add(original)
 
 	if original.clones != 1 {
@@ -728,8 +728,8 @@ func TestUnifielderList_AddAll_StoresClones(t *testing.T) {
 	first := &fakeField{value: "first"}
 	second := &fakeField{value: "second"}
 
-	list := unifielder.NewUnifielderList()
-	list.AddAll([]unifielder.Unifielder{first, second})
+	list := unifields.NewUnifielderList()
+	list.AddAll([]unifields.Unifielder{first, second})
 
 	if first.clones != 1 || second.clones != 1 {
 		t.Fatalf("expected each input cloned once, got %d and %d", first.clones, second.clones)
@@ -754,10 +754,10 @@ func TestUnifielderList_MergeWithClb_StoresClones(t *testing.T) {
 	t.Parallel()
 
 	srcElement := &fakeField{value: "src-value"}
-	src := unifielder.NewUnifielderList()
+	src := unifields.NewUnifielderList()
 	src.Add(srcElement)
 
-	dst := unifielder.NewUnifielderList()
+	dst := unifields.NewUnifielderList()
 	if err := dst.MergeWithClb(src, nil); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -789,11 +789,11 @@ func TestUnifielderList_MergeWithClb_StoresClones(t *testing.T) {
 func TestUnifielderList_Merge_StoresClones(t *testing.T) {
 	t.Parallel()
 
-	src := unifielder.NewUnifielderList()
+	src := unifields.NewUnifielderList()
 	src.Add(val.String("src-value"))
 	src.Add(val.Int(10))
 
-	dst := unifielder.NewUnifielderList()
+	dst := unifields.NewUnifielderList()
 	dst.Merge(src)
 
 	// Mutating the source list after merge must not affect the destination.
@@ -821,7 +821,7 @@ func TestUnifielderList_Merge_StoresClones(t *testing.T) {
 func TestUnifielderList_PolymorphicMix(t *testing.T) {
 	t.Parallel()
 
-	list := unifielder.NewUnifielderList()
+	list := unifields.NewUnifielderList()
 	list.Add(val.String("val-string"))
 	list.Add(val.Int(2))
 	list.Add(gen.NewUnifield(gen.Int(200)))
@@ -865,15 +865,15 @@ func TestUnifielderList_PolymorphicMix(t *testing.T) {
 func TestUnifielderList_PolymorphicMergeWithClb(t *testing.T) {
 	t.Parallel()
 
-	src := unifielder.NewUnifielderList()
+	src := unifields.NewUnifielderList()
 	src.Add(val.String("val"))
 	src.Add(gen.NewUnifield(gen.Int(100)))
 	src.Add(val.Float64(2.718))
 	src.Add(gen.NewUnifield(gen.String("gen")))
 
 	var sawVal, sawGen bool
-	dst := unifielder.NewUnifielderList()
-	err := dst.MergeWithClb(src, func(field unifielder.Unifielder) error {
+	dst := unifields.NewUnifielderList()
+	err := dst.MergeWithClb(src, func(field unifields.Unifielder) error {
 		switch field.(type) {
 		case val.Unifield:
 			sawVal = true
@@ -901,7 +901,7 @@ func TestUnifielderList_PolymorphicMergeWithClb(t *testing.T) {
 func TestUnifielderList_ConcurrentAdds(t *testing.T) {
 	t.Parallel()
 
-	list := unifielder.NewUnifielderList()
+	list := unifields.NewUnifielderList()
 	const goroutines = 50
 	const itemsPerGoroutine = 100
 
@@ -926,7 +926,7 @@ func TestUnifielderList_ConcurrentAdds(t *testing.T) {
 func TestUnifielderList_ConcurrentAddAndGet(t *testing.T) {
 	t.Parallel()
 
-	list := unifielder.NewUnifielderList()
+	list := unifields.NewUnifielderList()
 
 	var wg sync.WaitGroup
 	for range 10 {
@@ -962,7 +962,7 @@ func TestUnifielderList_ConcurrentAddAndGet(t *testing.T) {
 func TestUnifielderList_ConcurrentReadWrite(t *testing.T) {
 	t.Parallel()
 
-	list := unifielder.NewUnifielderList()
+	list := unifields.NewUnifielderList()
 	for i := range 100 {
 		list.Add(val.Int(i))
 	}
@@ -1002,12 +1002,12 @@ func TestUnifielderList_ConcurrentReadWrite(t *testing.T) {
 func TestUnifielderList_ConcurrentMerge(t *testing.T) {
 	t.Parallel()
 
-	src := unifielder.NewUnifielderList()
+	src := unifields.NewUnifielderList()
 	for i := range 10 {
 		src.Add(val.Int(i))
 	}
 
-	list := unifielder.NewUnifielderList()
+	list := unifields.NewUnifielderList()
 	var wg sync.WaitGroup
 	for range 10 {
 		wg.Add(1)

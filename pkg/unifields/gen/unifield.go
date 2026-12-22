@@ -27,13 +27,9 @@
 
 package gen
 
-import (
-	"time"
+import "time"
 
-	"github.com/crypto-bundle/bc-wallet-common-lib-unifields/pkg/unifields/unifielder"
-)
-
-// Unifield is the official adapter of Field to the unifielder.Unifielder interface.
+// Unifield is the official adapter of Field to the root unifields.Unifielder interface.
 // It allows consumers (e.g. bc-wallet-common-lib-states) to store gen-based fields
 // in polymorphic collections alongside val.Unifield and ptr.UnifieldPtr without
 // writing their own wrappers.
@@ -45,9 +41,6 @@ import (
 type Unifield struct {
 	fld Field
 }
-
-// Compile-time check that Unifield satisfies the shared unifielder.Unifielder interface.
-var _ unifielder.Unifielder = (*Unifield)(nil)
 
 // NewUnifield creates a new Unifield adapter wrapping the given Field. The Field is
 // stored by value, so later mutations of the source Field (via New/Err factories)
@@ -64,8 +57,11 @@ func (u Unifield) Field() Field {
 // Clone returns an independent Unifield wrapper holding a Clone of the wrapped Field.
 // The wrapped Field is copied by value; values with pointer semantics (including
 // error) are shared between the original and the clone, matching Field.Clone and
-// the clone semantics of the val and ptr implementations.
-func (u Unifield) Clone() unifielder.Unifielder { //nolint:ireturn // intentionally returns interface for polymorphic collections
+// the clone semantics of the val and ptr implementations. The returned value has the
+// same dynamic type (Unifield) and satisfies the root unifields.Unifielder interface —
+// that interface declares Clone() any so this package stays free of any import of the
+// root package.
+func (u Unifield) Clone() any {
 	return Unifield{fld: u.fld.Clone()}
 }
 

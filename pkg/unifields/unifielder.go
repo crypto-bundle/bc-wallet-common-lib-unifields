@@ -25,25 +25,30 @@
 // DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE
 // OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-// Package unifielder defines the shared interface for all typed field holder implementations.
-//
-// Both val.Unifield and ptr.UnifieldPtr implement this interface, enabling polymorphic
-// storage in collections without introducing circular dependencies between the two
-// implementation packages.
-package unifielder
+package unifields
 
 import "time"
 
 // Unifielder is the shared interface implemented by val.Unifield, ptr.UnifieldPtr and
-// the generic-based gen adapter. It enables polymorphic storage in collections while
-// preserving clone semantics across all implementations.
+// the generic-based gen adapter (gen.Unifield). It enables polymorphic storage in
+// collections while preserving clone semantics across all implementations.
 //
 // The MarshalTo* methods declare the full typed read API, so consumers can work with
 // the abstract type without type assertions. The contract is identical across
 // implementations: a nil dst returns the package-level ErrDstNil, an empty holder
 // returns the package-level "field is empty" error and dst is never written on error.
+//
+// Clone returns a new value of the same dynamic type that satisfies Unifielder. The
+// signature is Clone() any rather than Clone() Unifielder: in Go a method returning
+// the interface type cannot be implemented without importing the interface's package,
+// which would force every implementation (val, ptr, gen) to import this root package
+// and would destroy the "optional implementation" property of the library — the
+// implementations are meant to be independent pick-and-choose packages. Declaring
+// Clone() any keeps the implementations import-free while the structural contract
+// above guarantees the returned value can be type-asserted back to Unifielder. The
+// root-package collections do exactly that via the cloneUnifielder helper.
 type Unifielder interface { //nolint:interfacebloat // the interface intentionally declares the full typed read API shared by all implementations
-	Clone() Unifielder
+	Clone() any
 
 	MarshalToStr(dst *string) error
 	MarshalToInt(dst *int) error
@@ -60,4 +65,19 @@ type Unifielder interface { //nolint:interfacebloat // the interface intentional
 	MarshalToFloat64(dst *float64) error
 	MarshalToError(dst *error) error
 	MarshalToTime(dst *time.Time) error
+}
+
+// cloneUnifielder returns a clone of fld as a Unifielder.
+//
+// Per the Clone contract the dynamic type of fld.Clone() always satisfies
+// Unifielder. If a custom implementation violates the contract and returns a value
+// of another type, the fallback returns the original field unchanged — the operation
+// still stores/returns a valid Unifielder instead of panicking.
+func cloneUnifielder(fld Unifielder) Unifielder { //nolint:ireturn // returning the interface is the purpose of the helper
+	cloned, ok := fld.Clone().(Unifielder)
+	if !ok {
+		return fld
+	}
+
+	return cloned
 }

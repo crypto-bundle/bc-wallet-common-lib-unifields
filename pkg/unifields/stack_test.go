@@ -25,15 +25,15 @@
 // DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE
 // OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-package unifielder_test
+package unifields_test
 
 import (
 	"errors"
 	"sync"
 	"testing"
 
+	unifields "github.com/crypto-bundle/bc-wallet-common-lib-unifields/pkg/unifields"
 	"github.com/crypto-bundle/bc-wallet-common-lib-unifields/pkg/unifields/gen"
-	unifielder "github.com/crypto-bundle/bc-wallet-common-lib-unifields/pkg/unifields/unifielder"
 	"github.com/crypto-bundle/bc-wallet-common-lib-unifields/pkg/unifields/val"
 )
 
@@ -47,7 +47,7 @@ var errCallbackAbort = errors.New("callback abort")
 func TestNewUnifielderStack(t *testing.T) {
 	t.Parallel()
 
-	stack := unifielder.NewUnifielderStack()
+	stack := unifields.NewUnifielderStack()
 	if stack == nil {
 		t.Fatal("expected non-nil stack")
 	}
@@ -76,7 +76,7 @@ func TestPushPopLIFOOrdering(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			stack := unifielder.NewUnifielderStack()
+			stack := unifields.NewUnifielderStack()
 			for _, v := range tc.values {
 				stack.Push(val.String(v))
 			}
@@ -108,7 +108,7 @@ func TestPushPopLIFOOrdering(t *testing.T) {
 func TestPopEmptyStack(t *testing.T) {
 	t.Parallel()
 
-	stack := unifielder.NewUnifielderStack()
+	stack := unifields.NewUnifielderStack()
 
 	if got := stack.Pop(); got != nil {
 		t.Errorf("expected nil Pop on empty stack, got %+v", got)
@@ -124,7 +124,7 @@ func TestPopEmptyStack(t *testing.T) {
 func TestPopFieldAlias(t *testing.T) {
 	t.Parallel()
 
-	stack := unifielder.NewUnifielderStack()
+	stack := unifields.NewUnifielderStack()
 	stack.Push(val.Int(42))
 
 	result := stack.PopField()
@@ -153,7 +153,7 @@ func TestPopN(t *testing.T) {
 	t.Run("empty stack returns nil", func(t *testing.T) {
 		t.Parallel()
 
-		stack := unifielder.NewUnifielderStack()
+		stack := unifields.NewUnifielderStack()
 		if got := stack.PopN(2); got != nil {
 			t.Errorf("expected nil for empty stack PopN, got %+v", got)
 		}
@@ -162,7 +162,7 @@ func TestPopN(t *testing.T) {
 	t.Run("count <= 0 returns nil", func(t *testing.T) {
 		t.Parallel()
 
-		stack := unifielder.NewUnifielderStack()
+		stack := unifields.NewUnifielderStack()
 		stack.Push(val.Int(1))
 
 		if got := stack.PopN(0); got != nil {
@@ -179,7 +179,7 @@ func TestPopN(t *testing.T) {
 	t.Run("n less than len pops most recent in slice order", func(t *testing.T) {
 		t.Parallel()
 
-		stack := unifielder.NewUnifielderStack()
+		stack := unifields.NewUnifielderStack()
 		stack.Push(val.String("1"))
 		stack.Push(val.Int(2))
 		stack.Push(val.Float64(3))
@@ -226,7 +226,7 @@ func TestPopN(t *testing.T) {
 	t.Run("n greater than or equal to len pops all", func(t *testing.T) {
 		t.Parallel()
 
-		stack := unifielder.NewUnifielderStack()
+		stack := unifields.NewUnifielderStack()
 		stack.Push(val.Int(1))
 
 		all := stack.PopN(5)
@@ -254,7 +254,7 @@ func TestGetTopPeek(t *testing.T) {
 	t.Run("empty stack returns nil", func(t *testing.T) {
 		t.Parallel()
 
-		stack := unifielder.NewUnifielderStack()
+		stack := unifields.NewUnifielderStack()
 		if got := stack.GetTop(); got != nil {
 			t.Errorf("expected nil GetTop on empty stack, got %+v", got)
 		}
@@ -266,7 +266,7 @@ func TestGetTopPeek(t *testing.T) {
 	t.Run("peek does not mutate", func(t *testing.T) {
 		t.Parallel()
 
-		stack := unifielder.NewUnifielderStack()
+		stack := unifields.NewUnifielderStack()
 		stack.Push(val.String("first"))
 
 		for range 2 {
@@ -305,7 +305,7 @@ func TestGetTopPeek(t *testing.T) {
 	t.Run("top is the last pushed element", func(t *testing.T) {
 		t.Parallel()
 
-		stack := unifielder.NewUnifielderStack()
+		stack := unifields.NewUnifielderStack()
 		stack.Push(val.Int(1))
 		stack.Push(val.Int(2))
 
@@ -330,7 +330,7 @@ func TestFlush(t *testing.T) {
 	t.Run("returns values in insertion order", func(t *testing.T) {
 		t.Parallel()
 
-		stack := unifielder.NewUnifielderStack()
+		stack := unifields.NewUnifielderStack()
 		stack.Push(val.Int(1))
 		stack.Push(val.Int(2))
 		stack.Push(val.Int(3))
@@ -356,7 +356,7 @@ func TestFlush(t *testing.T) {
 	t.Run("empty stack returns nil", func(t *testing.T) {
 		t.Parallel()
 
-		stack := unifielder.NewUnifielderStack()
+		stack := unifields.NewUnifielderStack()
 		if got := stack.Flush(); got != nil {
 			t.Errorf("expected nil Flush on empty stack, got %+v", got)
 		}
@@ -370,7 +370,7 @@ func TestFlush(t *testing.T) {
 func TestClear(t *testing.T) {
 	t.Parallel()
 
-	stack := unifielder.NewUnifielderStack()
+	stack := unifields.NewUnifielderStack()
 	stack.Push(val.Int(1))
 	stack.Push(val.Int(2))
 	stack.Push(val.Int(3))
@@ -394,7 +394,7 @@ func TestClear(t *testing.T) {
 func TestLen(t *testing.T) {
 	t.Parallel()
 
-	stack := unifielder.NewUnifielderStack()
+	stack := unifields.NewUnifielderStack()
 	if stack.Len() != 0 {
 		t.Errorf("expected initial Len() == 0, got %d", stack.Len())
 	}
@@ -435,7 +435,7 @@ func TestPushFields(t *testing.T) {
 	t.Run("preserves order and count", func(t *testing.T) {
 		t.Parallel()
 
-		stack := unifielder.NewUnifielderStack()
+		stack := unifields.NewUnifielderStack()
 		stack.PushFields(val.String("one"), val.Int(2), val.Float64(3))
 		if stack.Len() != 3 {
 			t.Fatalf("expected Len() == 3, got %d", stack.Len())
@@ -454,13 +454,13 @@ func TestPushFields(t *testing.T) {
 	t.Run("nil and empty input are no-ops", func(t *testing.T) {
 		t.Parallel()
 
-		stack := unifielder.NewUnifielderStack()
+		stack := unifields.NewUnifielderStack()
 		stack.PushFields() // variadic nil
 		if stack.Len() != 0 {
 			t.Errorf("expected Len() == 0 after nil PushFields, got %d", stack.Len())
 		}
 
-		var fields []unifielder.Unifielder = nil
+		var fields []unifields.Unifielder = nil
 		stack.PushFields(fields...)
 		if stack.Len() != 0 {
 			t.Errorf("expected Len() == 0 after nil slice PushFields, got %d", stack.Len())
@@ -478,10 +478,10 @@ func TestPushWithClb(t *testing.T) {
 	t.Run("normal path invokes callback before push", func(t *testing.T) {
 		t.Parallel()
 
-		stack := unifielder.NewUnifielderStack()
+		stack := unifields.NewUnifielderStack()
 
 		called := 0
-		err := stack.PushWithClb(val.Int(42), func(field unifielder.Unifielder) error {
+		err := stack.PushWithClb(val.Int(42), func(field unifields.Unifielder) error {
 			called++
 
 			var got int
@@ -521,10 +521,10 @@ func TestPushWithClb(t *testing.T) {
 	t.Run("callback error aborts push", func(t *testing.T) {
 		t.Parallel()
 
-		stack := unifielder.NewUnifielderStack()
+		stack := unifields.NewUnifielderStack()
 		stack.Push(val.Int(1))
 
-		err := stack.PushWithClb(val.Int(2), func(field unifielder.Unifielder) error {
+		err := stack.PushWithClb(val.Int(2), func(field unifields.Unifielder) error {
 			return errCallbackAbort
 		})
 		if err == nil {
@@ -552,7 +552,7 @@ func TestPushWithClb(t *testing.T) {
 	t.Run("nil callback is a no-op", func(t *testing.T) {
 		t.Parallel()
 
-		stack := unifielder.NewUnifielderStack()
+		stack := unifields.NewUnifielderStack()
 
 		if err := stack.PushWithClb(val.Int(7), nil); err != nil {
 			t.Fatalf("unexpected error: %v", err)
@@ -578,11 +578,11 @@ func TestPushFieldsWithClb(t *testing.T) {
 	t.Run("normal path", func(t *testing.T) {
 		t.Parallel()
 
-		stack := unifielder.NewUnifielderStack()
-		fields := []unifielder.Unifielder{val.String("a"), val.Int(2)}
+		stack := unifields.NewUnifielderStack()
+		fields := []unifields.Unifielder{val.String("a"), val.Int(2)}
 
 		called := 0
-		err := stack.PushFieldsWithClb(fields, func(field unifielder.Unifielder) error {
+		err := stack.PushFieldsWithClb(fields, func(field unifields.Unifielder) error {
 			called++
 			return nil
 		})
@@ -600,11 +600,11 @@ func TestPushFieldsWithClb(t *testing.T) {
 	t.Run("abort on error is all-or-nothing", func(t *testing.T) {
 		t.Parallel()
 
-		stack := unifielder.NewUnifielderStack()
-		fields := []unifielder.Unifielder{val.String("ok"), val.String("bad"), val.String("skip")}
+		stack := unifields.NewUnifielderStack()
+		fields := []unifields.Unifielder{val.String("ok"), val.String("bad"), val.String("skip")}
 
 		callOrder := 0
-		err := stack.PushFieldsWithClb(fields, func(field unifielder.Unifielder) error {
+		err := stack.PushFieldsWithClb(fields, func(field unifields.Unifielder) error {
 			callOrder++
 			if callOrder == 2 {
 				return errCallbackAbort
@@ -622,8 +622,8 @@ func TestPushFieldsWithClb(t *testing.T) {
 	t.Run("empty input does not invoke callback", func(t *testing.T) {
 		t.Parallel()
 
-		stack := unifielder.NewUnifielderStack()
-		err := stack.PushFieldsWithClb([]unifielder.Unifielder{}, func(field unifielder.Unifielder) error {
+		stack := unifields.NewUnifielderStack()
+		err := stack.PushFieldsWithClb([]unifields.Unifielder{}, func(field unifields.Unifielder) error {
 			t.Error("clb should not be called on empty input")
 			return nil
 		})
@@ -638,9 +638,9 @@ func TestPushFieldsWithClb(t *testing.T) {
 	t.Run("nil input does not invoke callback", func(t *testing.T) {
 		t.Parallel()
 
-		stack := unifielder.NewUnifielderStack()
-		var fields []unifielder.Unifielder = nil
-		err := stack.PushFieldsWithClb(fields, func(field unifielder.Unifielder) error {
+		stack := unifields.NewUnifielderStack()
+		var fields []unifields.Unifielder = nil
+		err := stack.PushFieldsWithClb(fields, func(field unifields.Unifielder) error {
 			t.Error("clb should not be called on nil input")
 			return nil
 		})
@@ -655,9 +655,9 @@ func TestPushFieldsWithClb(t *testing.T) {
 	t.Run("nil callback is a no-op", func(t *testing.T) {
 		t.Parallel()
 
-		stack := unifielder.NewUnifielderStack()
+		stack := unifields.NewUnifielderStack()
 
-		err := stack.PushFieldsWithClb([]unifielder.Unifielder{val.Int(1), val.Int(2)}, nil)
+		err := stack.PushFieldsWithClb([]unifields.Unifielder{val.Int(1), val.Int(2)}, nil)
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -669,9 +669,9 @@ func TestPushFieldsWithClb(t *testing.T) {
 	t.Run("LIFO ordering after batch push", func(t *testing.T) {
 		t.Parallel()
 
-		stack := unifielder.NewUnifielderStack()
-		err := stack.PushFieldsWithClb([]unifielder.Unifielder{val.Int(1), val.Int(2), val.Int(3)},
-			func(field unifielder.Unifielder) error {
+		stack := unifields.NewUnifielderStack()
+		err := stack.PushFieldsWithClb([]unifields.Unifielder{val.Int(1), val.Int(2), val.Int(3)},
+			func(field unifields.Unifielder) error {
 				return nil
 			})
 		if err != nil {
@@ -702,7 +702,7 @@ func TestImmutabilityOnPush(t *testing.T) {
 
 	// Pushing the same element twice must store two independent clones:
 	// each Pop returns the original value and a third Pop finds the stack empty.
-	stack := unifielder.NewUnifielderStack()
+	stack := unifields.NewUnifielderStack()
 	original := val.String("value")
 	stack.Push(original)
 	stack.Push(original)
@@ -728,7 +728,7 @@ func TestImmutabilityOnPush(t *testing.T) {
 func TestImmutabilityReturnedElements(t *testing.T) {
 	t.Parallel()
 
-	stack := unifielder.NewUnifielderStack()
+	stack := unifields.NewUnifielderStack()
 	stack.Push(val.Int(1))
 	stack.Push(val.Int(2))
 
@@ -743,7 +743,7 @@ func TestImmutabilityReturnedElements(t *testing.T) {
 	}
 
 	// Push the popped elements into a second stack and drain it — values intact.
-	other := unifielder.NewUnifielderStack()
+	other := unifields.NewUnifielderStack()
 	other.PushFields(first...)
 	second := other.Flush()
 	if len(second) != 2 {
@@ -767,7 +767,7 @@ func TestImmutabilityReturnedElements(t *testing.T) {
 func TestPolymorphicStorage(t *testing.T) {
 	t.Parallel()
 
-	stack := unifielder.NewUnifielderStack()
+	stack := unifields.NewUnifielderStack()
 	stack.Push(val.String("val-impl"))
 	stack.Push(gen.NewUnifield(gen.Int(200)))
 	stack.Push(val.Float64(3.14))
@@ -809,7 +809,7 @@ func TestPolymorphicStorage(t *testing.T) {
 func TestConcurrentAccess(t *testing.T) {
 	t.Parallel()
 
-	stack := unifielder.NewUnifielderStack()
+	stack := unifields.NewUnifielderStack()
 	const goroutines = 50
 	const opsPerGoroutine = 20
 
@@ -823,11 +823,11 @@ func TestConcurrentAccess(t *testing.T) {
 				case 0:
 					stack.Push(val.Int(id*1000 + i))
 				case 1:
-					_ = stack.PushWithClb(val.Int(id*1000+i), func(field unifielder.Unifielder) error {
+					_ = stack.PushWithClb(val.Int(id*1000+i), func(field unifields.Unifielder) error {
 						return nil
 					})
 				case 2:
-					fields := []unifielder.Unifielder{val.Int(id), val.Int(i)}
+					fields := []unifields.Unifielder{val.Int(id), val.Int(i)}
 					_ = stack.PushFieldsWithClb(fields, nil)
 				case 3:
 					_ = stack.Pop()
@@ -855,7 +855,7 @@ func TestConcurrentAccess(t *testing.T) {
 func TestPushFieldsWithClb_Concurrent(t *testing.T) {
 	t.Parallel()
 
-	stack := unifielder.NewUnifielderStack()
+	stack := unifields.NewUnifielderStack()
 	const goroutines = 50
 	const batchesPerGoroutine = 10
 	var wg sync.WaitGroup
@@ -865,8 +865,8 @@ func TestPushFieldsWithClb_Concurrent(t *testing.T) {
 		go func(id int) {
 			defer wg.Done()
 			for i := range batchesPerGoroutine {
-				fields := []unifielder.Unifielder{val.Int(id*1000 + i)}
-				err := stack.PushFieldsWithClb(fields, func(field unifielder.Unifielder) error {
+				fields := []unifields.Unifielder{val.Int(id*1000 + i)}
+				err := stack.PushFieldsWithClb(fields, func(field unifields.Unifielder) error {
 					return nil
 				})
 				if err != nil {

@@ -25,7 +25,7 @@
 // DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE
 // OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-package unifielder
+package unifields
 
 import "sync"
 
@@ -52,9 +52,9 @@ import "sync"
 //
 // # Usage Example
 //
-//	list := unifielder.NewUnifielderList()
+//	list := unifields.NewUnifielderList()
 //	list.Add(val.String("value"))                        // polymorphic (val implementation)
-//	list.AddWithClb(fld, func(field unifielder.Unifielder) error { ... }) // validated add
+//	list.AddWithClb(fld, func(field unifields.Unifielder) error { ... }) // validated add
 //	err := list.AddAll(fields)                           // bulk add, cloned
 //	err = list.Merge(otherList)                          // merge clones from another list
 //	items := list.Items()                                // snapshot copy of the slice
@@ -87,7 +87,7 @@ func (u *UnifielderList) addNoLockWithClb(fld Unifielder, clb func(field Unifiel
 		}
 	}
 
-	u.items = append(u.items, fld.Clone())
+	u.items = append(u.items, cloneUnifielder(fld))
 
 	return nil
 }
@@ -107,7 +107,7 @@ func (u *UnifielderList) addAllWithClbNoLock(flds []Unifielder, clb func(field U
 			}
 		}
 
-		cloned[i] = flds[i].Clone()
+		cloned[i] = cloneUnifielder(flds[i])
 	}
 
 	u.items = append(u.items, cloned...)
@@ -130,7 +130,7 @@ func (u *UnifielderList) mergeWithClbNoLock(items []Unifielder, clb func(field U
 			}
 		}
 
-		cloned[i] = items[i].Clone()
+		cloned[i] = cloneUnifielder(items[i])
 	}
 
 	u.items = append(u.items, cloned...)
@@ -201,7 +201,7 @@ func (u *UnifielderList) AddAll(flds []Unifielder) {
 	}
 
 	for _, item := range flds {
-		u.items = append(u.items, item.Clone())
+		u.items = append(u.items, cloneUnifielder(item))
 	}
 }
 

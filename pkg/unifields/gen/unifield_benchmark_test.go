@@ -31,8 +31,18 @@ import (
 	"testing"
 
 	"github.com/crypto-bundle/bc-wallet-common-lib-unifields/pkg/unifields/gen"
-	"github.com/crypto-bundle/bc-wallet-common-lib-unifields/pkg/unifields/unifielder"
 )
+
+// intReader and strReader are minimal local interfaces mirroring the abstract typed
+// read contract of the root unifields.Unifielder interface — they let the benchmarks
+// measure dispatch overhead through an interface without importing the root package.
+type intReader interface {
+	MarshalToInt(dst *int) error
+}
+
+type strReader interface {
+	MarshalToStr(dst *string) error
+}
 
 // BenchmarkNewUnifield measures the adapter constructor overhead.
 func BenchmarkNewUnifield(b *testing.B) {
@@ -55,9 +65,9 @@ func BenchmarkUnifieldClone(b *testing.B) {
 }
 
 // BenchmarkUnifieldMarshalToInt measures the typed read through the abstract
-// unifielder.Unifielder interface.
+// interface (see intReader above).
 func BenchmarkUnifieldMarshalToInt(b *testing.B) {
-	var u unifielder.Unifielder = gen.NewUnifield(gen.Int(42))
+	var u intReader = gen.NewUnifield(gen.Int(42))
 
 	var dst int
 
@@ -69,7 +79,7 @@ func BenchmarkUnifieldMarshalToInt(b *testing.B) {
 
 // BenchmarkUnifieldMarshalToStr measures the string read through the adapter.
 func BenchmarkUnifieldMarshalToStr(b *testing.B) {
-	var u unifielder.Unifielder = gen.NewUnifield(gen.String("value"))
+	var u strReader = gen.NewUnifield(gen.String("value"))
 
 	var dst string
 
