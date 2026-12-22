@@ -137,6 +137,9 @@ type UnifieldPtr struct { // alignment constrained by error+5*pointer types
 	type_ valueType  // discriminator tag — exactly one pointer is non-nil (or errP is set)
 }
 
+// Compile-time check that UnifieldPtr satisfies the shared unifielder.Unifielder interface.
+var _ unifielder.Unifielder = UnifieldPtr{}
+
 // Clone returns a shallow copy of the UnifieldPtr. Since all pointer fields are
 // copied by value (the pointers themselves), both the original and clone share
 // references to the same underlying heap values. Modifications to those heap

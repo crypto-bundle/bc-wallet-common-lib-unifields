@@ -13,7 +13,7 @@ This repo contains **four** packages under `pkg/unifields/`:
 | `unifields` | Collection + wrappers | Slice of `Unifielder` | N/A | ~16 bytes (slice header) | Holds `Unifielder` items |
 | `val` | Value-based | Flat value fields | Zero | ~56 bytes | Implements `Unifielder` |
 | `ptr` | Pointer-based | Pointer fields | One alloc per factory | ~80 bytes | Implements `Unifielder` |
-| `gen` | Generic-functions-based | Single `any` value, generic access | 0–1 (interface boxing) | ~16 bytes | Standalone (concrete `Clone() Field`) |
+| `gen` | Generic-functions-based | Single `any` value, generic access | 0–1 (interface boxing) | ~16 bytes | Implements `Unifielder` via `gen.Unifield` adapter |
 
 **Quick access:** Consumers can use factory functions directly from `pkg/unifields/` without importing sub-packages: `unifields.String(...)`, `unifields.Int(...)`, etc. These wrap `val.` internally for zero-allocation usage. Both `val.Unifield` and `ptr.UnifieldPtr` share the same 15 supported types and identical API conventions. Use `val` for zero-allocation hot paths; use `ptr` when pointer identity or deferred binding is needed.
 
@@ -44,9 +44,12 @@ pkg/unifields/
     ├── unified_field_ptr_test.go # Ptr unit tests
     ├─️ unified_field_ptr_benchmark_test.go # Ptr benchmarks
 └─️ gen/
-    ├── field.go                  # Field struct, Value constraint, generic factories/readers
+    ├── field.go                  # Field struct, Value constraint, generic factories/readers, IsEmpty
+    ├── unifield.go               # Unifield adapter to unifielder.Unifielder (NewUnifield, Clone, Field, MarshalTo*)
     ├── field_test.go             # Field unit tests
+    ├── unifield_test.go          # Unifield adapter unit tests (typed reads, clone, empty/nil-dst)
     ├── field_benchmark_test.go   # Field benchmarks
+    └── unifield_benchmark_test.go # Unifield adapter benchmarks
     ├── field_stack.go            # FieldStack LIFO stack (sync.RWMutex)
     ├── field_stack_test.go       # FieldStack unit tests
     ├── field_stack_benchmark_test.go   # FieldStack benchmarks
@@ -176,16 +179,32 @@ type Field struct {
 - Exact canonical types only: the constraint uses exact types (no `~` terms), so derived types are rejected at compile time and readers can rely on canonical storage.
 - `error` support: `gen.Err(val error)` + `Field.MarshalToError` — kept outside the constraint by design. `gen.Err(nil)` produces an empty Field.
 - No `sync.Pool`: gen fields are plain value copies and become regular GC garbage; only `val.Unifield` participates in pooling.
-- `Clone()` returns the concrete `Field` (not `Unifielder`): gen collections are homogeneous, so no interface return is needed.
+- `Clone()` returns the concrete `Field` (not `Unifielder`): gen collections are homogeneous, so no interface return is needed. Consumers that need the abstract type use the `gen.Unifield` adapter (`gen.NewUnifield`).
 
 ### Interface abstraction (`Unifielder`)
 The shared [Unifielder](./unifielder/common.go) interface enables polymorphic collection storage:
 ```go
 type Unifielder interface {
     Clone() Unifielder
+
+    MarshalToStr(dst *string) error
+    MarshalToInt(dst *int) error
+    MarshalToInt8(dst *int8) error
+    MarshalToInt16(dst *int16) error
+    MarshalToInt32(dst *int32) error
+    MarshalToInt64(dst *int64) error
+    MarshalToUint(dst *uint) error
+    MarshalToUint8(dst *uint8) error
+    MarshalToUint16(dst *uint16) error
+    MarshalToUint32(dst *uint32) error
+    MarshalToUint64(dst *uint64) error
+    MarshalToFloat32(dst *float32) error
+    MarshalToFloat64(dst *float64) error
+    MarshalToError(dst *error) error
+    MarshalToTime(dst *time.Time) error
 }
 ```
-Both `val.Unifield` and `ptr.UnifieldPtr` implement this interface. The return type `Unifielder` allows heterogeneous collections (`[]Unifielder`) without type parameters. See `.agents/plans/003_unifield_val_refactor_plan.md` for architectural rationale.
+All three implementations satisfy this interface: `val.Unifield` and `ptr.UnifieldPtr` directly, and the generic `gen.Field` through the `gen.Unifield` adapter (`gen.NewUnifield`). The return type `Unifielder` allows heterogeneous collections (`[]Unifielder`) without type parameters. See `.agents/plans/003_unifield_val_refactor_plan.md` for architectural rationale.
 
 ### UnitfieldList design conventions
 

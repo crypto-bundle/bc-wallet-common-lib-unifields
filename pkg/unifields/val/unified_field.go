@@ -78,6 +78,9 @@ type Unifield struct {
 	type_ valueType // discriminator tag
 }
 
+// Compile-time check that Unifield satisfies the shared unifielder.Unifielder interface.
+var _ unifielder.Unifielder = Unifield{}
+
 // unifieldPool is a sync.Pool that pre-allocates Unifield instances for reuse across factory calls.
 // Each factory function obtains a zeroed Unifield from the pool, sets its fields, and returns
 // a value-copy to the caller. On return to pool, all fields are zeroed for safety.

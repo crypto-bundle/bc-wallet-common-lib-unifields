@@ -95,6 +95,14 @@ func (f Field) Clone() Field {
 	return f
 }
 
+// IsEmpty reports whether the Field is empty — i.e. holds no value. It is
+// consistent with the MarshalTo readers: IsEmpty returns true exactly for
+// fields whose read returns ErrEmptyField, including the zero-value Field and
+// the result of Err(nil) (a nil error assigned to any becomes nil).
+func (f Field) IsEmpty() bool {
+	return f.val == nil
+}
+
 // MarshalTo copies the stored value into dst using compile-time typed dispatch.
 // Returns an error if dst is nil, the Field is empty, or the stored type does not
 // belong to the conversion group of To (string, signed integer, unsigned integer,
