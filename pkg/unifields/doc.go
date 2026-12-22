@@ -45,10 +45,11 @@
 //	compile time. Error values use the dedicated gen.Err factory (interfaces with methods
 //	cannot be union constraint terms).
 //
-// The val and ptr implementations implement the [Unifielder] interface, allowing them to be
-// mixed freely inside a single [UnitfieldList] collection. The gen implementation is
-// standalone and provides its own homogeneous collections (gen.FieldStack, gen.FieldList).
-// For new code, prefer [UnitfieldList] over the legacy [Unifields] type.
+// The val and ptr implementations implement the [Unifielder] interface directly, and the
+// gen implementation implements it through the gen.Unifield adapter (gen.NewUnifield),
+// allowing all three to be mixed freely inside a single [UnitfieldList] collection. The
+// gen implementation also provides its own homogeneous collections (gen.FieldStack,
+// gen.FieldList). For new code, prefer [UnitfieldList] over the legacy [Unifields] type.
 //
 // # Creating Typed Values
 //

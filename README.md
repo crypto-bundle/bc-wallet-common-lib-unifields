@@ -11,7 +11,7 @@ A Go library providing a `zapcore.Field`-like typed value container called **Uni
 - **Flat storage** — one struct, no heap allocation per field (val variant)
 - **Typed deserialization** via `MarshalTo*` methods with descriptive errors on type mismatch
 - **Thread-safe** via `sync.RWMutex` on `UnitfieldList` — supports concurrent reads/writes from multiple goroutines
-- **Immutable collection** — accepts both `val.Unifield` and `ptr.UnifieldPtr` via [Unifielder](./pkg/unifields/unifielder/common.go) interface
+- **Immutable collection** — accepts `val.Unifield`, `ptr.UnifieldPtr` and the `gen.Unifield` adapter via [Unifielder](./pkg/unifields/unifielder/common.go) interface
 - **Zero allocations** when used as pure value types
 
 ## Installation
@@ -101,6 +101,29 @@ list := gen.NewFieldList()       // thread-safe list: Add/AddAll/Merge/MergeWith
 `gen.FieldStack` supports per-item callbacks the same way as `gen.FieldList`: `PushWithClb` and
 `PushFieldsWithClb` invoke the callback before clone/append, abort early if the callback returns
 an error (all-or-nothing for the bulk variant), and treat a nil callback as a no-op.
+
+The `gen` package also ships an official adapter of `gen.Field` to the [Unifielder](./pkg/unifields/unifielder/common.go)
+interface, so consumers can store generic-based fields in polymorphic collections without writing
+their own wrappers:
+
+```go
+fld := gen.Int(42)
+u := gen.NewUnifield(fld)   // implements unifielder.Unifielder
+
+var got int
+_ = u.MarshalToInt(&got)    // 42 — all MarshalTo* methods delegate to the wrapped Field
+
+cloned := u.Clone()         // independent wrapper, shallow-copy semantics like Field.Clone
+```
+
+Field emptiness can be checked without attempting a read — `gen.Field.IsEmpty()` returns `true`
+exactly for fields whose read returns `gen.ErrEmptyField` (zero-value Field, `gen.Err(nil)`):
+
+```go
+if fld.IsEmpty() {
+    // no value stored
+}
+```
 
 ### Collection — Unifields (legacy)
 
