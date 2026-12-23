@@ -40,31 +40,42 @@ import "sync"
 // return clones of the stored elements. GetTop/Peek return the stored element itself (no clone)
 // — the caller must not mutate it. Flush returns the values in insertion order (oldest first).
 //
+// Callback semantics: persistent callbacks registered via RegisterCallback/
+// RegisterCallbacks are invoked for every pushed value BEFORE it is cloned and
+// appended — in addition to (and before) the per-push callback of PushWithClb/
+// PushFieldsWithClb, in registration order. A callback error aborts the push
+// (all-or-nothing for batches). The per-push *WithClb API is unchanged.
+//
 // Thread safety: UnifielderStack is safe for concurrent access by multiple goroutines.
 // Write methods (Push, PushWithClb, PushFields, PushFieldsWithClb, Pop, PopN, Clear, Flush)
 // acquire exclusive Lock; read-only methods (Len, GetTop, Peek) acquire shared RLock
-// for concurrent readers.
+// for concurrent readers. Callback registration (RegisterCallback/RegisterCallbacks)
+// is safe for concurrent use with pushes — invocation works on a snapshot, and a
+// callback must not call back into the same stack.
 //
 // # Usage Example
 //
 //	stack := unifields.NewUnifielderStack()
 //	stack.Push(val.String("value"))                  // polymorphic (val implementation)
 //	stack.Push(gen.Int(200))                          // polymorphic (gen implementation)
+//	stack.RegisterCallback(func(field unifields.Unifielder) error { ... }) // persistent callback, every push
 //	stack.PushWithClb(fld, func(field unifields.Unifielder) error { ... }) // push with validation callback
 //	top := stack.GetTop()                            // peek without removing
 //	popped := stack.Pop()                            // remove and return top
 //	all := stack.PopN(3)                             // pop up to 3 elements
 //	stack.Clear()                                    // empty the stack
 type UnifielderStack struct {
-	items []Unifielder
-	mu    sync.RWMutex
+	callbacks *callbackRegistry
+	items     []Unifielder
+	mu        sync.RWMutex
 }
 
 // NewUnifielderStack creates a new empty UnifielderStack with zero-length backing slice.
 func NewUnifielderStack() *UnifielderStack {
 	return &UnifielderStack{
-		mu:    sync.RWMutex{},
-		items: make([]Unifielder, 0),
+		callbacks: &callbackRegistry{mu: sync.RWMutex{}, clbs: make([]CallbackFunc, 0)},
+		items:     make([]Unifielder, 0),
+		mu:        sync.RWMutex{},
 	}
 }
 
@@ -72,13 +83,11 @@ func NewUnifielderStack() *UnifielderStack {
 // Internal helpers — SINGLE generic pusher (NO LOCK, caller holds it)
 // ---------------------------------------------------------------------------
 
-// pushNoLockWithClb: validates via callback → clone → append. Shared by all pushers.
-// A nil clb is a no-op. NO LOCK — caller holds it.
+// pushNoLockWithClb: validates via registered callbacks then clb → clone → append.
+// Shared by all pushers. A nil clb is a no-op. NO LOCK — caller holds it.
 func (s *UnifielderStack) pushNoLockWithClb(fld Unifielder, clb func(field Unifielder) error) error {
-	if clb != nil {
-		if err := clb(fld); err != nil {
-			return err
-		}
+	if err := s.callbacks.run(fld, clb); err != nil {
+		return err
 	}
 
 	s.items = append(s.items, cloneUnifielder(fld))
@@ -95,10 +104,8 @@ func (s *UnifielderStack) pushFieldsNoLockWithClb(fields []Unifielder, clb func(
 
 	cloned := make([]Unifielder, len(fields))
 	for i := range fields {
-		if clb != nil {
-			if err := clb(fields[i]); err != nil {
-				return err
-			}
+		if err := s.callbacks.run(fields[i], clb); err != nil {
+			return err
 		}
 
 		cloned[i] = cloneUnifielder(fields[i])
@@ -107,6 +114,29 @@ func (s *UnifielderStack) pushFieldsNoLockWithClb(fields []Unifielder, clb func(
 	s.items = append(s.items, cloned...)
 
 	return nil
+}
+
+// ---------------------------------------------------------------------------
+// Persistent callback registration
+// ---------------------------------------------------------------------------
+
+// RegisterCallback registers clb as a persistent validation callback on the stack.
+// The callback is invoked for every pushed value BEFORE it is cloned and appended —
+// before the per-push callback of PushWithClb/PushFieldsWithClb — and its error
+// aborts the push (all-or-nothing for batches). A nil clb is a no-op.
+// Registered callbacks cannot be removed; they live as long as the stack instance.
+// Safe for concurrent use with pushes; must not call back into the same stack.
+func (s *UnifielderStack) RegisterCallback(clb CallbackFunc) {
+	s.callbacks.add(clb)
+}
+
+// RegisterCallbacks registers multiple persistent validation callbacks at once.
+// The callbacks are invoked in registration order on every push. Nil callbacks
+// are skipped. See RegisterCallback for the full semantics.
+func (s *UnifielderStack) RegisterCallbacks(clbs ...CallbackFunc) {
+	for _, clb := range clbs {
+		s.callbacks.add(clb)
+	}
 }
 
 // ---------------------------------------------------------------------------

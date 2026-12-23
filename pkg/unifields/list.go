@@ -43,17 +43,23 @@ import "sync"
 // Callback semantics: *WithClb variants invoke the callback BEFORE an element is
 // cloned and appended. A callback error aborts the operation. Bulk operations
 // (AddAllWithClb, MergeWithClb) are all-or-nothing — a callback error leaves the
-// collection unchanged. A nil callback is a no-op.
+// collection unchanged. A nil callback is a no-op. Persistent callbacks registered
+// via RegisterCallback/RegisterCallbacks are invoked for every added value —
+// including merged ones — before the per-push callback, in registration order.
 //
 // Thread safety: UnifielderList is safe for concurrent access by multiple goroutines.
 // Write methods (Add, AddWithClb, AddAll, AddAllWithClb, Merge, MergeWithClb,
 // RemoveAfter, RemoveBefore, Clear) acquire exclusive Lock; read-only methods
-// (GetAfter, Len, Items) acquire shared RLock for concurrent readers.
+// (GetAfter, Len, Items) acquire shared RLock for concurrent readers. Callback
+// registration (RegisterCallback/RegisterCallbacks) is safe for concurrent use
+// with adds — invocation works on a snapshot, and a callback must not call back
+// into the same list.
 //
 // # Usage Example
 //
 //	list := unifields.NewUnifielderList()
 //	list.Add(val.String("value"))                        // polymorphic (val implementation)
+//	list.RegisterCallback(func(field unifields.Unifielder) error { ... }) // persistent callback, every add
 //	list.AddWithClb(fld, func(field unifields.Unifielder) error { ... }) // validated add
 //	err := list.AddAll(fields)                           // bulk add, cloned
 //	err = list.Merge(otherList)                          // merge clones from another list
@@ -62,15 +68,17 @@ import "sync"
 //	list.RemoveBefore(2)                                 // drop everything before index 2
 //	list.Clear()                                         // empty the list
 type UnifielderList struct {
-	items []Unifielder
-	mu    sync.RWMutex
+	callbacks *callbackRegistry
+	items     []Unifielder
+	mu        sync.RWMutex
 }
 
 // NewUnifielderList creates a new empty UnifielderList with zero-length backing slice.
 func NewUnifielderList() *UnifielderList {
 	return &UnifielderList{
-		mu:    sync.RWMutex{},
-		items: make([]Unifielder, 0),
+		callbacks: &callbackRegistry{mu: sync.RWMutex{}, clbs: make([]CallbackFunc, 0)},
+		items:     make([]Unifielder, 0),
+		mu:        sync.RWMutex{},
 	}
 }
 
@@ -78,13 +86,11 @@ func NewUnifielderList() *UnifielderList {
 // Internal helpers — SINGLE generic adder (NO LOCK, caller holds it)
 // ---------------------------------------------------------------------------
 
-// addNoLockWithClb: validates via callback → clone → append. Shared by all adders.
-// A nil clb is a no-op. NO LOCK — caller holds it.
+// addNoLockWithClb: validates via registered callbacks then clb → clone → append.
+// Shared by all adders. A nil clb is a no-op. NO LOCK — caller holds it.
 func (u *UnifielderList) addNoLockWithClb(fld Unifielder, clb func(field Unifielder) error) error {
-	if clb != nil {
-		if err := clb(fld); err != nil {
-			return err
-		}
+	if err := u.callbacks.run(fld, clb); err != nil {
+		return err
 	}
 
 	u.items = append(u.items, cloneUnifielder(fld))
@@ -101,10 +107,8 @@ func (u *UnifielderList) addAllWithClbNoLock(flds []Unifielder, clb func(field U
 
 	cloned := make([]Unifielder, len(flds))
 	for i := range flds {
-		if clb != nil {
-			if err := clb(flds[i]); err != nil {
-				return err
-			}
+		if err := u.callbacks.run(flds[i], clb); err != nil {
+			return err
 		}
 
 		cloned[i] = cloneUnifielder(flds[i])
@@ -124,10 +128,8 @@ func (u *UnifielderList) mergeWithClbNoLock(items []Unifielder, clb func(field U
 
 	cloned := make([]Unifielder, len(items))
 	for i := range items {
-		if clb != nil {
-			if err := clb(items[i]); err != nil {
-				return err
-			}
+		if err := u.callbacks.run(items[i], clb); err != nil {
+			return err
 		}
 
 		cloned[i] = cloneUnifielder(items[i])
@@ -170,6 +172,30 @@ func (u *UnifielderList) clearNoLock() {
 }
 
 // ---------------------------------------------------------------------------
+// Persistent callback registration
+// ---------------------------------------------------------------------------
+
+// RegisterCallback registers clb as a persistent validation callback on the list.
+// The callback is invoked for every added value — including values merged from
+// another list — BEFORE it is cloned and appended, and before the per-push
+// callback of AddWithClb/AddAllWithClb/MergeWithClb. Its error aborts the
+// operation (all-or-nothing for bulk paths). A nil clb is a no-op. Registered
+// callbacks cannot be removed; they live as long as the list instance.
+// Safe for concurrent use with adds; must not call back into the same list.
+func (u *UnifielderList) RegisterCallback(clb CallbackFunc) {
+	u.callbacks.add(clb)
+}
+
+// RegisterCallbacks registers multiple persistent validation callbacks at once.
+// The callbacks are invoked in registration order on every add. Nil callbacks
+// are skipped. See RegisterCallback for the full semantics.
+func (u *UnifielderList) RegisterCallbacks(clbs ...CallbackFunc) {
+	for _, clb := range clbs {
+		u.callbacks.add(clb)
+	}
+}
+
+// ---------------------------------------------------------------------------
 // Public add operations
 // ---------------------------------------------------------------------------
 
@@ -196,13 +222,7 @@ func (u *UnifielderList) AddAll(flds []Unifielder) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 
-	if len(flds) == 0 {
-		return
-	}
-
-	for _, item := range flds {
-		u.items = append(u.items, cloneUnifielder(item))
-	}
+	_ = u.addAllWithClbNoLock(flds, nil) // nil callback is a no-op
 }
 
 // AddAllWithClb invokes clb for each field BEFORE any element is cloned or appended

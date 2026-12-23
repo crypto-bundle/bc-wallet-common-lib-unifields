@@ -141,6 +141,10 @@ import (
 stack := unifields.NewUnifielderStack()
 stack.Push(val.String("value"))     // val.Unifield via Unifielder
 stack.Push(val.Int(200))            // val.Unifield via Unifielder
+stack.RegisterCallback(func(field unifields.Unifielder) error {
+    // runs on every push, before clone/append; return an error to abort
+    return nil
+})
 
 top := stack.Pop()                  // clone of the top element; nil if empty
 all := stack.Flush()                // clones of all elements, insertion order
@@ -148,6 +152,7 @@ all := stack.Flush()                // clones of all elements, insertion order
 // List
 list := unifields.NewUnifielderList()
 list.Add(val.String("alice"))
+list.RegisterCallbacks(firstClb, secondClb) // long-lived callbacks, registration order
 list.AddAll([]unifields.Unifielder{val.Int(42)})
 list.Merge(otherList)               // clones each element of the source list
 items := list.Items()               // copy of the slice (elements not cloned)
@@ -160,10 +165,16 @@ all-or-nothing, and a nil callback is a no-op. `GetTop`/`Peek` (stack) and `GetA
 (list) return stored elements without cloning — do not mutate them. `Flush` returns values in
 insertion order (oldest first); empty reads return `nil` (`Items` returns an empty slice).
 
+Persistent callbacks: `RegisterCallback`/`RegisterCallbacks` attach long-lived validation
+callbacks to a collection instance. They run on every added value — including merged ones —
+before the `*WithClb` callback, in registration order; an error aborts the operation the
+same way. Registration is thread-safe and works on a snapshot, so callbacks must not call
+back into their own collection.
+
 Available methods:
 - `NewUnifielderStack()` / `NewUnifielderList()` — create empty collections
-- Stack: `Push`, `PushWithClb`, `PushFields`, `PushFieldsWithClb`, `Pop`, `PopField`, `PopN`, `Flush`, `GetTop`, `Peek`, `Clear`, `Len`
-- List: `Add`, `AddWithClb`, `AddAll`, `AddAllWithClb`, `Merge`, `MergeWithClb`, `GetAfter`, `RemoveAfter`, `RemoveBefore`, `Clear`, `Len`, `Items`
+- Stack: `Push`, `PushWithClb`, `PushFields`, `PushFieldsWithClb`, `Pop`, `PopField`, `PopN`, `Flush`, `GetTop`, `Peek`, `Clear`, `Len`, `RegisterCallback`, `RegisterCallbacks`
+- List: `Add`, `AddWithClb`, `AddAll`, `AddAllWithClb`, `Merge`, `MergeWithClb`, `GetAfter`, `RemoveAfter`, `RemoveBefore`, `Clear`, `Len`, `Items`, `RegisterCallback`, `RegisterCallbacks`
 
 ## Choosing Between `val`, `ptr` and `gen`
 

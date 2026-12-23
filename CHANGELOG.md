@@ -1,5 +1,15 @@
 # Change Log
 
+## [v0.2.1] — 2026-12-23
+
+### Added
+- `unifields.CallbackFunc` — persistent validation callback type for the root-package collections.
+- `UnifielderStack.RegisterCallback`/`RegisterCallbacks` and `UnifielderList.RegisterCallback`/`RegisterCallbacks` — register one or more long-lived callbacks invoked on every added value (including merged ones) before clone/append, in registration order and before the per-push `*WithClb` callback. A callback error aborts the operation (all-or-nothing for bulk paths); a nil callback is a no-op. Registration is thread-safe (snapshot-based invocation) and callbacks cannot be removed.
+- Unit tests for persistent callback registration: invocation order, per-push composition, error aborts, batch all-or-nothing, nil callbacks, concurrent registration vs pushes/adds.
+
+### Changed
+- `UnifielderList.AddAll` now delegates to the shared all-or-nothing bulk helper (same behavior, single code path). No API changes — fully backward compatible.
+
 ## [v0.2.0] — 2026-12-23
 
 ### Added

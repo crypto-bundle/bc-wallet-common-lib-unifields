@@ -134,11 +134,13 @@
 // The root package provides thread-safe collections over the [Unifielder] interface,
 // without depending on the val/ptr/gen packages and without pooling behavior:
 //
-//	stack := unifields.NewUnifielderStack()  // LIFO: Push/PushWithClb/PushFields/PushFieldsWithClb/Pop/PopField/PopN/Flush/Clear/Len/GetTop/Peek
-//	list := unifields.NewUnifielderList()    // ordered list: Add/AddWithClb/AddAll/AddAllWithClb/Merge/MergeWithClb/GetAfter/RemoveAfter/RemoveBefore/Clear/Len/Items
+//	stack := unifields.NewUnifielderStack()  // LIFO: Push/PushWithClb/PushFields/PushFieldsWithClb/Pop/PopField/PopN/Flush/Clear/Len/GetTop/Peek + RegisterCallback(s)
+//	list := unifields.NewUnifielderList()    // ordered list: Add/AddWithClb/AddAll/AddAllWithClb/Merge/MergeWithClb/GetAfter/RemoveAfter/RemoveBefore/Clear/Len/Items + RegisterCallback(s)
 //
 //	stack.Push(val.String("value"))
 //	list.Add(gen.New(200)) // gen.Field satisfies Unifielder directly
+//	stack.RegisterCallback(func(field unifields.Unifielder) error { ... }) // persistent, every push
+//	list.RegisterCallbacks(clb1, clb2) // persistent, every add (incl. Merge), registration order
 //
 // Stored items are cloned on save, Pop/PopN/Flush return clones, and Flush returns the
 // values in insertion order (oldest first). The callback in *WithClb variants runs
@@ -149,6 +151,16 @@
 // cloning — the caller must not mutate them. Removed elements are never pooled; they
 // become regular GC garbage. Merge/MergeWithClb read the source under the source's own
 // read lock — self-merge deadlocks (non-reentrant mutex).
+//
+// Persistent callbacks: RegisterCallback/RegisterCallbacks attach long-lived
+// [CallbackFunc] callbacks to a collection instance. They are invoked for every
+// added value — including values merged from another list — BEFORE it is cloned and
+// appended, in registration order and before the per-push callback of a *WithClb
+// call; a callback error aborts the operation (all-or-nothing for bulk paths).
+// Registration is thread-safe and runs on a snapshot taken per value, and registered
+// callbacks cannot be removed — they live as long as the collection instance.
+// Like per-push callbacks, they run while the collection write lock is held and
+// must not call back into the same collection.
 //
 // # Choosing Between val, ptr and gen
 //
@@ -207,9 +219,11 @@
 // pkg/unifields/
 // ├── doc.go                        → Package-level godoc + AI reference
 // ├── unifielder.go                 → Unifielder interface definition + cloneUnifielder helper
+// ├── callback.go                   → CallbackFunc type + callbackRegistry (persistent callbacks)
 // ├── stack.go                      → UnifielderStack — impl-agnostic LIFO stack (thread-safe)
 // ├── list.go                       → UnifielderList — impl-agnostic ordered list (thread-safe)
 // ├── unifielder_consistency_test.go → Cross-implementation consistency tests + compile-time interface assertions
+// ├── callback_test.go              → Persistent callback registration tests (stack + list, concurrent)
 // ├── stack_test.go                 → UnifielderStack unit tests (+ concurrent tests)
 // ├── stack_benchmark_test.go       → UnifielderStack benchmarks
 // ├── list_test.go                  → UnifielderList unit tests (+ concurrent tests)
