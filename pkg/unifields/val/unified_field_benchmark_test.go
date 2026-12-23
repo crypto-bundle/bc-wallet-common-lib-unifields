@@ -33,7 +33,6 @@ import (
 	"time"
 
 	"github.com/crypto-bundle/bc-wallet-common-lib-unifields/pkg/unifields/ptr"
-	unifielder "github.com/crypto-bundle/bc-wallet-common-lib-unifields/pkg/unifields/unifielder"
 )
 
 var errBenchmark = errors.New("benchmark error")
@@ -387,15 +386,22 @@ func BenchmarkCollectionAddPtr_Time(b *testing.B) {
 	}
 }
 
-// helper type for benchmark collections -- mirrors unifields.Unifields internally.
+// benchmarkItem is a minimal local interface mirroring the polymorphic storage
+// contract of the root unifields.Unifielder interface (val/ptr/gen items are stored
+// through it without importing the root package).
+type benchmarkItem interface {
+	Clone() any
+}
+
+// helper type for benchmark collections -- mirrors the root-package collections internally.
 type benchmarkCollection struct {
-	items []unifielder.Unifielder
+	items []benchmarkItem
 }
 
 func NewBenchmarkCollection() *benchmarkCollection {
-	return &benchmarkCollection{items: make([]unifielder.Unifielder, 0, 64)}
+	return &benchmarkCollection{items: make([]benchmarkItem, 0, 64)}
 }
 
-func (c *benchmarkCollection) Add(f unifielder.Unifielder) {
+func (c *benchmarkCollection) Add(f benchmarkItem) {
 	c.items = append(c.items, f)
 }

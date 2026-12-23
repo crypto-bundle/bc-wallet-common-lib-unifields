@@ -32,8 +32,6 @@ import (
 	"fmt"
 	"sync"
 	"time"
-
-	unifielder "github.com/crypto-bundle/bc-wallet-common-lib-unifields/pkg/unifields/unifielder"
 )
 
 // valueType identifies the stored datatype inside a Unifield instance.
@@ -78,12 +76,10 @@ type Unifield struct {
 	type_ valueType // discriminator tag
 }
 
-// Compile-time check that Unifield satisfies the shared unifielder.Unifielder interface.
-var _ unifielder.Unifielder = Unifield{}
-
 // unifieldPool is a sync.Pool that pre-allocates Unifield instances for reuse across factory calls.
 // Each factory function obtains a zeroed Unifield from the pool, sets its fields, and returns
-// a value-copy to the caller. On return to pool, all fields are zeroed for safety.
+// a value-copy to the caller. Pool instances are never returned by library code; consumers
+// own the returned copies and release them to the GC when unreferenced.
 // It must be a global because sync.Pool requires shared state across all factories.
 var unifieldPool = sync.Pool{New: func() any { return new(Unifield) }} //nolint:gochecknoglobals // shared pool required by sync.Pool design
 
@@ -96,15 +92,6 @@ func (u *Unifield) resetToZero() {
 	u.u64 = 0
 	u.f64 = 0
 	u.type_ = valueEmpty
-}
-
-// returnValToPool safely returns only val.Unifield items to the pool.
-// Non-val.Unifield items (e.g. *ptr.UnifieldPtr) are silently skipped —
-// they become regular GC garbage when no longer referenced.
-func returnValToPool(item unifielder.Unifielder) {
-	if u, ok := item.(Unifield); ok {
-		unifieldPool.Put(&u)
-	}
 }
 
 // String creates a new Unifield with string value.
@@ -257,9 +244,12 @@ func Time(val time.Time) Unifield {
 	return *u
 }
 
-// Clone returns a shallow copy of the Unifield implementing Unifielder. Since all fields
-// except error (an interface) are pure values, this preserves all stored values correctly.
-func (u Unifield) Clone() unifielder.Unifielder { //nolint:ireturn // intentionally returns interface for polymorphic collections
+// Clone returns a shallow copy of the Unifield. Since all fields except error (an
+// interface) are pure values, this preserves all stored values correctly. The returned
+// value has the same dynamic type (Unifield) and satisfies the root unifields.Unifielder
+// interface — that interface declares Clone() any so this package stays free of any
+// import of the root package.
+func (u Unifield) Clone() any {
 	return u
 }
 

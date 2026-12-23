@@ -30,9 +30,8 @@ package ptr
 import (
 	"errors"
 	"fmt"
+	"sync"
 	"time"
-
-	unifielder "github.com/crypto-bundle/bc-wallet-common-lib-unifields/pkg/unifields/unifielder"
 )
 
 // valueType identifies the stored datatype inside an UnifieldPtr instance.
@@ -137,15 +136,47 @@ type UnifieldPtr struct { // alignment constrained by error+5*pointer types
 	type_ valueType  // discriminator tag — exactly one pointer is non-nil (or errP is set)
 }
 
-// Compile-time check that UnifieldPtr satisfies the shared unifielder.Unifielder interface.
-var _ unifielder.Unifielder = UnifieldPtr{}
+// unifieldPtrPool is a sync.Pool that reuses UnifieldPtr scratch structs across factory calls.
+// Each factory function obtains a scratch struct from the pool, resets it, fills exactly one
+// pointer field, and returns a value-copy to the caller. The scratch struct is returned to the
+// pool before the factory returns — pool instances are never exposed to consumers, so the
+// immutability of the returned value-copy is unaffected. The boxed heap value referenced by the
+// returned copy stays with the copy and is never pooled.
+// It must be a global because sync.Pool requires shared state across all factories.
+var unifieldPtrPool = sync.Pool{New: func() any { return new(UnifieldPtr) }} //nolint:gochecknoglobals // shared pool required by sync.Pool design
+
+// acquireScratch returns a UnifieldPtr scratch struct from the pool. The pool New
+// function always stores *UnifieldPtr, so the fallback is unreachable; the checked
+// assertion form is used to satisfy the forcetypeassert linter.
+func acquireScratch() *UnifieldPtr {
+	scratch, ok := unifieldPtrPool.Get().(*UnifieldPtr)
+	if !ok {
+		return new(UnifieldPtr)
+	}
+
+	return scratch
+}
+
+// resetToZero zeroes all fields of the UnifieldPtr scratch struct in preparation for pool reuse.
+func (u *UnifieldPtr) resetToZero() {
+	u.errP = nil
+	u.i64P = nil
+	u.u64P = nil
+	u.f64P = nil
+	u.tmP = nil
+	u.strP = nil
+	u.type_ = valueEmpty
+}
 
 // Clone returns a shallow copy of the UnifieldPtr. Since all pointer fields are
 // copied by value (the pointers themselves), both the original and clone share
 // references to the same underlying heap values. Modifications to those heap
 // values through one clone will be visible through the other — however, the
 // UnifieldPtr struct itself never exposes mutable APIs, so this is safe in practice.
-func (u UnifieldPtr) Clone() unifielder.Unifielder { //nolint:ireturn // intentionally returns interface for polymorphic collections
+// The returned value has the same dynamic type (UnifieldPtr) and satisfies the root
+// unifields.Unifielder interface — that interface declares Clone() any so this
+// package stays free of any import of the root package.
+func (u UnifieldPtr) Clone() any {
 	return u
 }
 
@@ -491,167 +522,316 @@ func (u UnifieldPtr) MarshalToTime(dst *time.Time) error {
 
 // String creates a new UnifieldPtr with string value.
 //
-// It allocates a heap copy of val so that mutating the original value after this
+// The factory scratch struct is obtained from a package-level sync.Pool, filled and
+// copied out by value; the scratch is returned to the pool before the call completes.
+// A heap copy of val is allocated so that mutating the original value after this
 // call does not affect the stored value. Only one pointer field (strP) will be
 // non-nil in the returned UnifieldPtr.
 func String(val string) UnifieldPtr {
-	v := val
+	u := acquireScratch()
+	u.resetToZero()
 
-	return UnifieldPtr{strP: &v, type_: valueString}
+	v := val
+	u.strP = &v
+	u.type_ = valueString
+
+	result := *u
+	unifieldPtrPool.Put(u)
+
+	return result
 }
 
 // Int creates a new UnifieldPtr with int value.
 //
-// It allocates a heap copy of val (stored as int64) so that mutating the original
+// The factory scratch struct is obtained from a package-level sync.Pool, filled and
+// copied out by value; the scratch is returned to the pool before the call completes.
+// A heap copy of val (stored as int64) is allocated so that mutating the original
 // value after this call does not affect the stored value. Only one pointer field
 // (i64P) will be non-nil in the returned UnifieldPtr.
 func Int(val int) UnifieldPtr {
-	v := int64(val)
+	u := acquireScratch()
+	u.resetToZero()
 
-	return UnifieldPtr{i64P: &v, type_: valueInt}
+	v := int64(val)
+	u.i64P = &v
+	u.type_ = valueInt
+
+	result := *u
+	unifieldPtrPool.Put(u)
+
+	return result
 }
 
 // Int8 creates a new UnifieldPtr with int8 value.
 //
-// It allocates a heap copy of val (stored as int64) so that mutating the original
+// The factory scratch struct is obtained from a package-level sync.Pool, filled and
+// copied out by value; the scratch is returned to the pool before the call completes.
+// A heap copy of val (stored as int64) is allocated so that mutating the original
 // value after this call does not affect the stored value. Only one pointer field
 // (i64P) will be non-nil in the returned UnifieldPtr.
 func Int8(val int8) UnifieldPtr {
-	v := int64(val)
+	u := acquireScratch()
+	u.resetToZero()
 
-	return UnifieldPtr{i64P: &v, type_: valueInt8}
+	v := int64(val)
+	u.i64P = &v
+	u.type_ = valueInt8
+
+	result := *u
+	unifieldPtrPool.Put(u)
+
+	return result
 }
 
 // Int16 creates a new UnifieldPtr with int16 value.
 //
-// It allocates a heap copy of val (stored as int64) so that mutating the original
+// The factory scratch struct is obtained from a package-level sync.Pool, filled and
+// copied out by value; the scratch is returned to the pool before the call completes.
+// A heap copy of val (stored as int64) is allocated so that mutating the original
 // value after this call does not affect the stored value. Only one pointer field
 // (i64P) will be non-nil in the returned UnifieldPtr.
 func Int16(val int16) UnifieldPtr {
-	v := int64(val)
+	u := acquireScratch()
+	u.resetToZero()
 
-	return UnifieldPtr{i64P: &v, type_: valueInt16}
+	v := int64(val)
+	u.i64P = &v
+	u.type_ = valueInt16
+
+	result := *u
+	unifieldPtrPool.Put(u)
+
+	return result
 }
 
 // Int32 creates a new UnifieldPtr with int32 value.
 //
-// It allocates a heap copy of val (stored as int64) so that mutating the original
+// The factory scratch struct is obtained from a package-level sync.Pool, filled and
+// copied out by value; the scratch is returned to the pool before the call completes.
+// A heap copy of val (stored as int64) is allocated so that mutating the original
 // value after this call does not affect the stored value. Only one pointer field
 // (i64P) will be non-nil in the returned UnifieldPtr.
 func Int32(val int32) UnifieldPtr {
-	v := int64(val)
+	u := acquireScratch()
+	u.resetToZero()
 
-	return UnifieldPtr{i64P: &v, type_: valueInt32}
+	v := int64(val)
+	u.i64P = &v
+	u.type_ = valueInt32
+
+	result := *u
+	unifieldPtrPool.Put(u)
+
+	return result
 }
 
 // Int64 creates a new UnifieldPtr with int64 value.
 //
-// It allocates a heap copy of val so that mutating the original value after this
+// The factory scratch struct is obtained from a package-level sync.Pool, filled and
+// copied out by value; the scratch is returned to the pool before the call completes.
+// A heap copy of val is allocated so that mutating the original value after this
 // call does not affect the stored value. Only one pointer field (i64P) will be
 // non-nil in the returned UnifieldPtr.
 func Int64(val int64) UnifieldPtr {
-	v := val
+	u := acquireScratch()
+	u.resetToZero()
 
-	return UnifieldPtr{i64P: &v, type_: valueInt64}
+	v := val
+	u.i64P = &v
+	u.type_ = valueInt64
+
+	result := *u
+	unifieldPtrPool.Put(u)
+
+	return result
 }
 
 // Uint creates a new UnifieldPtr with uint value.
 //
-// It allocates a heap copy of val (stored as uint64) so that mutating the original
+// The factory scratch struct is obtained from a package-level sync.Pool, filled and
+// copied out by value; the scratch is returned to the pool before the call completes.
+// A heap copy of val (stored as uint64) is allocated so that mutating the original
 // value after this call does not affect the stored value. Only one pointer field
 // (u64P) will be non-nil in the returned UnifieldPtr.
 func Uint(val uint) UnifieldPtr {
-	v := uint64(val)
+	u := acquireScratch()
+	u.resetToZero()
 
-	return UnifieldPtr{u64P: &v, type_: valueUint}
+	v := uint64(val)
+	u.u64P = &v
+	u.type_ = valueUint
+
+	result := *u
+	unifieldPtrPool.Put(u)
+
+	return result
 }
 
 // Uint8 creates a new UnifieldPtr with uint8 value.
 //
-// It allocates a heap copy of val (stored as uint64) so that mutating the original
+// The factory scratch struct is obtained from a package-level sync.Pool, filled and
+// copied out by value; the scratch is returned to the pool before the call completes.
+// A heap copy of val (stored as uint64) is allocated so that mutating the original
 // value after this call does not affect the stored value. Only one pointer field
 // (u64P) will be non-nil in the returned UnifieldPtr.
 func Uint8(val uint8) UnifieldPtr {
-	v := uint64(val)
+	u := acquireScratch()
+	u.resetToZero()
 
-	return UnifieldPtr{u64P: &v, type_: valueUint8}
+	v := uint64(val)
+	u.u64P = &v
+	u.type_ = valueUint8
+
+	result := *u
+	unifieldPtrPool.Put(u)
+
+	return result
 }
 
 // Uint16 creates a new UnifieldPtr with uint16 value.
 //
-// It allocates a heap copy of val (stored as uint64) so that mutating the original
+// The factory scratch struct is obtained from a package-level sync.Pool, filled and
+// copied out by value; the scratch is returned to the pool before the call completes.
+// A heap copy of val (stored as uint64) is allocated so that mutating the original
 // value after this call does not affect the stored value. Only one pointer field
 // (u64P) will be non-nil in the returned UnifieldPtr.
 func Uint16(val uint16) UnifieldPtr {
-	v := uint64(val)
+	u := acquireScratch()
+	u.resetToZero()
 
-	return UnifieldPtr{u64P: &v, type_: valueUint16}
+	v := uint64(val)
+	u.u64P = &v
+	u.type_ = valueUint16
+
+	result := *u
+	unifieldPtrPool.Put(u)
+
+	return result
 }
 
 // Uint32 creates a new UnifieldPtr with uint32 value.
 //
-// It allocates a heap copy of val (stored as uint64) so that mutating the original
+// The factory scratch struct is obtained from a package-level sync.Pool, filled and
+// copied out by value; the scratch is returned to the pool before the call completes.
+// A heap copy of val (stored as uint64) is allocated so that mutating the original
 // value after this call does not affect the stored value. Only one pointer field
 // (u64P) will be non-nil in the returned UnifieldPtr.
 func Uint32(val uint32) UnifieldPtr {
-	v := uint64(val)
+	u := acquireScratch()
+	u.resetToZero()
 
-	return UnifieldPtr{u64P: &v, type_: valueUint32}
+	v := uint64(val)
+	u.u64P = &v
+	u.type_ = valueUint32
+
+	result := *u
+	unifieldPtrPool.Put(u)
+
+	return result
 }
 
 // Uint64 creates a new UnifieldPtr with uint64 value.
 //
-// It allocates a heap copy of val so that mutating the original value after this
+// The factory scratch struct is obtained from a package-level sync.Pool, filled and
+// copied out by value; the scratch is returned to the pool before the call completes.
+// A heap copy of val is allocated so that mutating the original value after this
 // call does not affect the stored value. Only one pointer field (u64P) will be
 // non-nil in the returned UnifieldPtr.
 func Uint64(val uint64) UnifieldPtr {
-	v := val
+	u := acquireScratch()
+	u.resetToZero()
 
-	return UnifieldPtr{u64P: &v, type_: valueUint64}
+	v := val
+	u.u64P = &v
+	u.type_ = valueUint64
+
+	result := *u
+	unifieldPtrPool.Put(u)
+
+	return result
 }
 
 // Float32 creates a new UnifieldPtr with float32 value.
 //
-// It allocates a heap copy of val (stored as float64) so that mutating the original
+// The factory scratch struct is obtained from a package-level sync.Pool, filled and
+// copied out by value; the scratch is returned to the pool before the call completes.
+// A heap copy of val (stored as float64) is allocated so that mutating the original
 // value after this call does not affect the stored value. Only one pointer field
 // (f64P) will be non-nil in the returned UnifieldPtr.
 func Float32(val float32) UnifieldPtr {
-	v := float64(val)
+	u := acquireScratch()
+	u.resetToZero()
 
-	return UnifieldPtr{f64P: &v, type_: valueFloat32}
+	v := float64(val)
+	u.f64P = &v
+	u.type_ = valueFloat32
+
+	result := *u
+	unifieldPtrPool.Put(u)
+
+	return result
 }
 
 // Float64 creates a new UnifieldPtr with float64 value.
 //
-// It allocates a heap copy of val so that mutating the original value after this
+// The factory scratch struct is obtained from a package-level sync.Pool, filled and
+// copied out by value; the scratch is returned to the pool before the call completes.
+// A heap copy of val is allocated so that mutating the original value after this
 // call does not affect the stored value. Only one pointer field (f64P) will be
 // non-nil in the returned UnifieldPtr.
 func Float64(val float64) UnifieldPtr {
-	v := val
+	u := acquireScratch()
+	u.resetToZero()
 
-	return UnifieldPtr{f64P: &v, type_: valueFloat64}
+	v := val
+	u.f64P = &v
+	u.type_ = valueFloat64
+
+	result := *u
+	unifieldPtrPool.Put(u)
+
+	return result
 }
 
 // Err creates a new UnifieldPtr with error value.
 //
-// Stores the error interface directly — since error is already an interface, no
+// The factory scratch struct is obtained from a package-level sync.Pool, filled and
+// copied out by value; the scratch is returned to the pool before the call completes.
+// The error interface is stored directly — since error is already an interface, no
 // pointer indirection is needed. Passing nil as val produces an empty UnifieldPtr
 // with valueEmpty (MarshalToError will return ErrEmptyUnifield).
 func Err(val error) UnifieldPtr {
-	if val == nil {
-		return UnifieldPtr{type_: valueEmpty}
+	u := acquireScratch()
+	u.resetToZero()
+
+	if val != nil {
+		u.errP = val
+		u.type_ = valueError
 	}
 
-	return UnifieldPtr{errP: val, type_: valueError}
+	result := *u
+	unifieldPtrPool.Put(u)
+
+	return result
 }
 
 // Time creates a new UnifieldPtr with time.Time value.
 //
-// It allocates a heap copy of val so that mutating the original time.Time after
+// The factory scratch struct is obtained from a package-level sync.Pool, filled and
+// copied out by value; the scratch is returned to the pool before the call completes.
+// A heap copy of val is allocated so that mutating the original time.Time after
 // this call does not affect the stored value. Only one pointer field (tmP) will be
 // non-nil in the returned UnifieldPtr.
 func Time(val time.Time) UnifieldPtr {
-	v := val
+	u := acquireScratch()
+	u.resetToZero()
 
-	return UnifieldPtr{tmP: &v, type_: valueTime}
+	v := val
+	u.tmP = &v
+	u.type_ = valueTime
+
+	result := *u
+	unifieldPtrPool.Put(u)
+
+	return result
 }

@@ -1,14 +1,31 @@
 # Change Log
 
+## [v0.2.0] — 2026-12-23
+
+### Added
+- `unifields.UnifielderStack` — thread-safe LIFO stack over `Unifielder`: `Push`/`PushWithClb`, `PushFields`/`PushFieldsWithClb`, `Peek`/`GetTop`, `Pop`/`PopField`, `PopN`, `Flush`, `Clear`, `Len`.
+- `unifields.UnifielderList` — thread-safe list over `Unifielder`: `Add`/`AddWithClb`, `AddAll`/`AddAllWithClb`, `Merge`/`MergeWithClb`, `GetAfter`, `RemoveAfter`, `RemoveBefore`, `Clear`, `Len`, `Items`.
+- Unit tests and benchmarks for both collections.
+- `sync.Pool` scratch reuse in all `ptr.*` factories and `gen.New[T]`/`gen.Err`.
+
+### Changed
+- **Breaking**: `Clone()` in the `Unifields.Unifielder` interface and all implementations (`val.Unifield`, `ptr.UnifieldPtr`, `gen.Field`) now returns `any`. Migration: `f.Clone().(val.Unifield)` etc.
+
+### Removed
+- **Breaking**: the `pkg/unifields/unifielder` sub-package — `Unifielder`, `UnifielderStack`, `UnifielderList` moved to the root package `pkg/unifields`. Migration: `unifielder.X` → `unifields.X`.
+- **Breaking**: `gen.Unifield` adapter (`gen.NewUnifield`) — `gen.Field` satisfies `Unifields.Unifielder` directly.
+- **Breaking**: legacy root API — `unifields.Unifield` alias, factory wrappers (`unifields.String`, `unifields.Int`, …), `Unifields` collection, `val.UnifielderStack`/`val.UnifielderList` aliases.
+- **Breaking**: `val.UnifieldStack`, `val.UnitfieldList`, `gen.FieldStack`, `gen.FieldList` and the root wrappers `unifields.UnifieldStack`/`NewUnifieldStack`, `unifields.UnitfieldList`/`NewUnitfieldList`. Collections exist only in the root package; no typed pushers/adders.
+
 ## [v0.1.0] — 2026-12-22
 
 ### Added
-- `gen.Unifield` — official adapter of `gen.Field` to the `unifielder.Unifielder` interface: constructor `gen.NewUnifield`, `Clone() unifielder.Unifielder`, `Field() Field` and delegating `MarshalTo*` methods. Consumers (e.g. `bc-wallet-common-lib-states`) no longer need private wrappers.
-- `gen.Field.IsEmpty()` — emptiness predicate consistent with `gen.MarshalTo`/`ErrEmptyField`: `true` exactly for fields whose read returns `ErrEmptyField` (zero-value Field, `gen.Err(nil)`).
-- Compile-time interface satisfaction assertions for all three implementations (`val.Unifield`, `ptr.UnifieldPtr`, `gen.Unifield`) and cross-implementation consistency tests.
+- `gen.Unifield` — adapter of `gen.Field` to `unifielder.Unifielder`: `gen.NewUnifield`, `Clone()`, `Field()`, `MarshalTo*`.
+- `gen.Field.IsEmpty()` — `true` exactly for fields whose read returns `ErrEmptyField`.
+- Compile-time interface satisfaction assertions and cross-implementation consistency tests.
 
 ### Changed
-- **Breaking**: the `unifielder.Unifielder` interface now declares the full typed read API — `MarshalToStr`, `MarshalToInt`/`Int8`–`Int64`, `MarshalToUint`/`Uint8`–`Uint64`, `MarshalToFloat32/64`, `MarshalToError`, `MarshalToTime` — in addition to `Clone()`. Any external implementations of the interface must add these methods.
+- **Breaking**: `unifielder.Unifielder` now declares the full typed read API (`MarshalToStr`, `MarshalToInt`/`Int8`–`Int64`, `MarshalToUint`/`Uint8`–`Uint64`, `MarshalToFloat32/64`, `MarshalToError`, `MarshalToTime`) in addition to `Clone()`. External implementations must add these methods.
 
 ## [v0.0.15] — 2026-12-22
 
