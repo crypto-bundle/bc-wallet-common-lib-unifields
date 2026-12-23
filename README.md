@@ -161,20 +161,27 @@ items := list.Items()               // copy of the slice (elements not cloned)
 Semantics: elements are cloned on save and on Pop/PopN/Flush;
 `*WithClb` variants invoke the callback before clone/append — a callback error aborts the
 operation, bulk variants (`PushFieldsWithClb`, `AddAllWithClb`, `MergeWithClb`) are
-all-or-nothing, and a nil callback is a no-op. `GetTop`/`Peek` (stack) and `GetAfter`/`Items`
+all-or-nothing, and a nil callback is a no-op. The plain methods (`Push`, `PushFields`,
+`Add`, `AddAll`, `Merge`) run the registered callbacks and return the first callback error
+(nil on success). `GetTop`/`Peek` (stack) and `GetAfter`/`Items`
 (list) return stored elements without cloning — do not mutate them. `Flush` returns values in
 insertion order (oldest first); empty reads return `nil` (`Items` returns an empty slice).
 
 Persistent callbacks: `RegisterCallback`/`RegisterCallbacks` attach long-lived validation
 callbacks to a collection instance. They run on every added value — including merged ones —
 before the `*WithClb` callback, in registration order; an error aborts the operation the
-same way. Registration is thread-safe and works on a snapshot, so callbacks must not call
-back into their own collection.
+same way and is returned by both the plain methods and the `*WithClb` variants. Registration
+is thread-safe and works on a snapshot, so callbacks must not call back into their own
+collection.
 
 Available methods:
 - `NewUnifielderStack()` / `NewUnifielderList()` — create empty collections
 - Stack: `Push`, `PushWithClb`, `PushFields`, `PushFieldsWithClb`, `Pop`, `PopField`, `PopN`, `Flush`, `GetTop`, `Peek`, `Clear`, `Len`, `RegisterCallback`, `RegisterCallbacks`
 - List: `Add`, `AddWithClb`, `AddAll`, `AddAllWithClb`, `Merge`, `MergeWithClb`, `GetAfter`, `RemoveAfter`, `RemoveBefore`, `Clear`, `Len`, `Items`, `RegisterCallback`, `RegisterCallbacks`
+
+Note: the plain mutators (`Push`, `PushFields`, `Add`, `AddAll`, `Merge`) return the first
+registered-callback error and abort the operation on it, exactly like their `*WithClb`
+counterparts — check the returned error when callbacks can reject values.
 
 ## Choosing Between `val`, `ptr` and `gen`
 

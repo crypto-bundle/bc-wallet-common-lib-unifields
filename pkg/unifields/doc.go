@@ -143,10 +143,12 @@
 //	list.RegisterCallbacks(clb1, clb2) // persistent, every add (incl. Merge), registration order
 //
 // Stored items are cloned on save, Pop/PopN/Flush return clones, and Flush returns the
-// values in insertion order (oldest first). The callback in *WithClb variants runs
-// BEFORE clone/append — a callback error aborts the operation, bulk variants are
-// all-or-nothing via an intermediate clone buffer, and a nil callback is a no-op.
-// Empty reads return nil (Items returns an empty slice).
+// values in insertion order (oldest first). Registered and per-push callbacks run
+// BEFORE clone/append — a callback error aborts the operation and is returned by the
+// caller (the plain Push/PushFields/Add/AddAll/Merge return the registered-callback
+// error; the *WithClb variants return both registered and per-push errors), bulk
+// variants are all-or-nothing via an intermediate clone buffer, and a nil callback
+// is a no-op. Empty reads return nil (Items returns an empty slice).
 // GetTop/Peek (stack) and GetAfter/Items (list) return the stored elements WITHOUT
 // cloning — the caller must not mutate them. Removed elements are never pooled; they
 // become regular GC garbage. Merge/MergeWithClb read the source under the source's own
@@ -156,9 +158,10 @@
 // [CallbackFunc] callbacks to a collection instance. They are invoked for every
 // added value — including values merged from another list — BEFORE it is cloned and
 // appended, in registration order and before the per-push callback of a *WithClb
-// call; a callback error aborts the operation (all-or-nothing for bulk paths).
-// Registration is thread-safe and runs on a snapshot taken per value, and registered
-// callbacks cannot be removed — they live as long as the collection instance.
+// call; a callback error aborts the operation (all-or-nothing for bulk paths) and
+// is returned by both the plain methods and the *WithClb variants. Registration is
+// thread-safe and runs on a snapshot taken per value, and registered callbacks
+// cannot be removed — they live as long as the collection instance.
 // Like per-push callbacks, they run while the collection write lock is held and
 // must not call back into the same collection.
 //

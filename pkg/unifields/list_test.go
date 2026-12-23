@@ -109,7 +109,7 @@ func TestUnifielderList_Add(t *testing.T) {
 
 			list := unifields.NewUnifielderList()
 			for _, fld := range tc.fields {
-				list.Add(fld)
+				_ = list.Add(fld)
 			}
 			if list.Len() != len(tc.fields) {
 				t.Fatalf("expected Len() == %d, got %d", len(tc.fields), list.Len())
@@ -221,7 +221,7 @@ func TestUnifielderList_AddAll(t *testing.T) {
 			t.Parallel()
 
 			list := unifields.NewUnifielderList()
-			list.AddAll(tc.fields)
+			_ = list.AddAll(tc.fields)
 			if list.Len() != tc.expectLen {
 				t.Fatalf("expected Len() == %d, got %d", tc.expectLen, list.Len())
 			}
@@ -334,8 +334,8 @@ func TestUnifielderList_Merge(t *testing.T) {
 			name: "two non-empty lists",
 			setupSrc: func() *unifields.UnifielderList {
 				src := unifields.NewUnifielderList()
-				src.Add(val.String("b"))
-				src.Add(val.Int(2))
+				_ = src.Add(val.String("b"))
+				_ = src.Add(val.Int(2))
 
 				return src
 			},
@@ -358,10 +358,10 @@ func TestUnifielderList_Merge(t *testing.T) {
 			t.Parallel()
 
 			dst := unifields.NewUnifielderList()
-			dst.Add(val.String("a"))
-			dst.Add(val.Int(1))
+			_ = dst.Add(val.String("a"))
+			_ = dst.Add(val.Int(1))
 
-			dst.Merge(tc.setupSrc())
+			_ = dst.Merge(tc.setupSrc())
 			if dst.Len() != tc.expectLen {
 				t.Fatalf("expected Len() == %d, got %d", tc.expectLen, dst.Len())
 			}
@@ -373,12 +373,12 @@ func TestUnifielderList_Merge_SourceUntouched(t *testing.T) {
 	t.Parallel()
 
 	src := unifields.NewUnifielderList()
-	src.Add(val.String("s1"))
-	src.Add(val.Int(10))
+	_ = src.Add(val.String("s1"))
+	_ = src.Add(val.Int(10))
 
 	dst := unifields.NewUnifielderList()
-	dst.Add(val.String("d1"))
-	dst.Merge(src)
+	_ = dst.Add(val.String("d1"))
+	_ = dst.Merge(src)
 
 	if src.Len() != 2 {
 		t.Fatalf("expected source Len() == 2 after Merge, got %d", src.Len())
@@ -406,8 +406,8 @@ func TestUnifielderList_MergeWithClb(t *testing.T) {
 			name: "normal merge",
 			setupSrc: func() *unifields.UnifielderList {
 				src := unifields.NewUnifielderList()
-				src.Add(val.String("from-src"))
-				src.Add(val.Int(99))
+				_ = src.Add(val.String("from-src"))
+				_ = src.Add(val.Int(99))
 
 				return src
 			},
@@ -420,9 +420,9 @@ func TestUnifielderList_MergeWithClb(t *testing.T) {
 			name: "all-or-nothing abort",
 			setupSrc: func() *unifields.UnifielderList {
 				src := unifields.NewUnifielderList()
-				src.Add(val.String("ok"))
-				src.Add(val.String("fail"))
-				src.Add(val.String("skip"))
+				_ = src.Add(val.String("ok"))
+				_ = src.Add(val.String("fail"))
+				_ = src.Add(val.String("skip"))
 
 				return src
 			},
@@ -463,7 +463,7 @@ func TestUnifielderList_MergeWithClb(t *testing.T) {
 			t.Parallel()
 
 			dst := unifields.NewUnifielderList()
-			dst.Add(val.String("existing"))
+			_ = dst.Add(val.String("existing"))
 
 			err := dst.MergeWithClb(tc.setupSrc(), tc.clb(0))
 			if tc.name == "all-or-nothing abort" {
@@ -484,8 +484,8 @@ func TestUnifielderList_MergeWithClb_NilCallback(t *testing.T) {
 	t.Parallel()
 
 	src := unifields.NewUnifielderList()
-	src.Add(val.String("a"))
-	src.Add(val.Int(1))
+	_ = src.Add(val.String("a"))
+	_ = src.Add(val.Int(1))
 
 	dst := unifields.NewUnifielderList()
 	err := dst.MergeWithClb(src, nil)
@@ -524,7 +524,7 @@ func TestUnifielderList_GetAfter(t *testing.T) {
 
 			list := unifields.NewUnifielderList()
 			for range tc.size {
-				list.Add(val.String("v"))
+				_ = list.Add(val.String("v"))
 			}
 
 			result := list.GetAfter(tc.index)
@@ -579,7 +579,7 @@ func TestUnifielderList_RemoveAfterRemoveBefore(t *testing.T) {
 
 			list := unifields.NewUnifielderList()
 			for i := range tc.size {
-				list.Add(val.Int(i))
+				_ = list.Add(val.Int(i))
 			}
 
 			tc.action(list, tc.index)
@@ -592,9 +592,9 @@ func TestUnifielderList_RemoveBefore_KeepsCorrectTail(t *testing.T) {
 	t.Parallel()
 
 	list := unifields.NewUnifielderList()
-	list.Add(val.String("1"))
-	list.Add(val.String("2"))
-	list.Add(val.String("3"))
+	_ = list.Add(val.String("1"))
+	_ = list.Add(val.String("2"))
+	_ = list.Add(val.String("3"))
 	list.RemoveBefore(1)
 
 	items := list.Items()
@@ -619,8 +619,8 @@ func TestUnifielderList_Clear(t *testing.T) {
 	t.Parallel()
 
 	list := unifields.NewUnifielderList()
-	list.Add(val.String("1"))
-	list.Add(val.Int(2))
+	_ = list.Add(val.String("1"))
+	_ = list.Add(val.Int(2))
 	list.Clear()
 	if list.Len() != 0 {
 		t.Fatalf("expected Len() == 0 after Clear, got %d", list.Len())
@@ -641,12 +641,12 @@ func TestUnifielderList_Len(t *testing.T) {
 		t.Fatalf("expected Len() == 0, got %d", list.Len())
 	}
 
-	list.Add(val.String("a"))
+	_ = list.Add(val.String("a"))
 	if list.Len() != 1 {
 		t.Fatalf("expected Len() == 1, got %d", list.Len())
 	}
 
-	list.AddAll([]unifields.Unifielder{val.Int(1), val.Float64(2.0)})
+	_ = list.AddAll([]unifields.Unifielder{val.Int(1), val.Float64(2.0)})
 	if list.Len() != 3 {
 		t.Fatalf("expected Len() == 3, got %d", list.Len())
 	}
@@ -661,7 +661,7 @@ func TestUnifielderList_Items(t *testing.T) {
 		t.Fatalf("expected empty items on empty list, got %d", len(items))
 	}
 
-	list.Add(val.String("v"))
+	_ = list.Add(val.String("v"))
 	items = list.Items()
 	if len(items) != 1 {
 		t.Fatalf("expected 1 item, got %d", len(items))
@@ -691,7 +691,7 @@ func TestUnifielderList_Add_StoresClone(t *testing.T) {
 
 	original := &fakeField{value: "original"}
 	list := unifields.NewUnifielderList()
-	list.Add(original)
+	_ = list.Add(original)
 
 	if original.clones != 1 {
 		t.Fatalf("expected input cloned once on Add, got %d clones", original.clones)
@@ -729,7 +729,7 @@ func TestUnifielderList_AddAll_StoresClones(t *testing.T) {
 	second := &fakeField{value: "second"}
 
 	list := unifields.NewUnifielderList()
-	list.AddAll([]unifields.Unifielder{first, second})
+	_ = list.AddAll([]unifields.Unifielder{first, second})
 
 	if first.clones != 1 || second.clones != 1 {
 		t.Fatalf("expected each input cloned once, got %d and %d", first.clones, second.clones)
@@ -755,7 +755,7 @@ func TestUnifielderList_MergeWithClb_StoresClones(t *testing.T) {
 
 	srcElement := &fakeField{value: "src-value"}
 	src := unifields.NewUnifielderList()
-	src.Add(srcElement)
+	_ = src.Add(srcElement)
 
 	dst := unifields.NewUnifielderList()
 	if err := dst.MergeWithClb(src, nil); err != nil {
@@ -790,15 +790,15 @@ func TestUnifielderList_Merge_StoresClones(t *testing.T) {
 	t.Parallel()
 
 	src := unifields.NewUnifielderList()
-	src.Add(val.String("src-value"))
-	src.Add(val.Int(10))
+	_ = src.Add(val.String("src-value"))
+	_ = src.Add(val.Int(10))
 
 	dst := unifields.NewUnifielderList()
-	dst.Merge(src)
+	_ = dst.Merge(src)
 
 	// Mutating the source list after merge must not affect the destination.
 	src.Clear()
-	src.Add(val.String("other"))
+	_ = src.Add(val.String("other"))
 
 	items := dst.Items()
 	if len(items) != 2 {
@@ -822,10 +822,10 @@ func TestUnifielderList_PolymorphicMix(t *testing.T) {
 	t.Parallel()
 
 	list := unifields.NewUnifielderList()
-	list.Add(val.String("val-string"))
-	list.Add(val.Int(2))
-	list.Add(gen.Int(200))
-	list.Add(gen.String("gen-string"))
+	_ = list.Add(val.String("val-string"))
+	_ = list.Add(val.Int(2))
+	_ = list.Add(gen.Int(200))
+	_ = list.Add(gen.String("gen-string"))
 
 	if list.Len() != 4 {
 		t.Fatalf("expected Len() == 4, got %d", list.Len())
@@ -866,10 +866,10 @@ func TestUnifielderList_PolymorphicMergeWithClb(t *testing.T) {
 	t.Parallel()
 
 	src := unifields.NewUnifielderList()
-	src.Add(val.String("val"))
-	src.Add(gen.Int(100))
-	src.Add(val.Float64(2.718))
-	src.Add(gen.String("gen"))
+	_ = src.Add(val.String("val"))
+	_ = src.Add(gen.Int(100))
+	_ = src.Add(val.Float64(2.718))
+	_ = src.Add(gen.String("gen"))
 
 	var sawVal, sawGen bool
 	dst := unifields.NewUnifielderList()
@@ -911,7 +911,7 @@ func TestUnifielderList_ConcurrentAdds(t *testing.T) {
 		go func(id int) {
 			defer wg.Done()
 			for i := range itemsPerGoroutine {
-				list.Add(val.Int(id*1000 + i))
+				_ = list.Add(val.Int(id*1000 + i))
 			}
 		}(g)
 	}
@@ -934,7 +934,7 @@ func TestUnifielderList_ConcurrentAddAndGet(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			for i := range 100 {
-				list.Add(val.Int(i))
+				_ = list.Add(val.Int(i))
 			}
 		}()
 	}
@@ -964,7 +964,7 @@ func TestUnifielderList_ConcurrentReadWrite(t *testing.T) {
 
 	list := unifields.NewUnifielderList()
 	for i := range 100 {
-		list.Add(val.Int(i))
+		_ = list.Add(val.Int(i))
 	}
 
 	var wg sync.WaitGroup
@@ -973,7 +973,7 @@ func TestUnifielderList_ConcurrentReadWrite(t *testing.T) {
 		go func(id int) {
 			defer wg.Done()
 			for i := range 100 {
-				list.Add(val.Int(id*100 + i))
+				_ = list.Add(val.Int(id*100 + i))
 			}
 		}(w)
 	}
@@ -1004,7 +1004,7 @@ func TestUnifielderList_ConcurrentMerge(t *testing.T) {
 
 	src := unifields.NewUnifielderList()
 	for i := range 10 {
-		src.Add(val.Int(i))
+		_ = src.Add(val.Int(i))
 	}
 
 	list := unifields.NewUnifielderList()
@@ -1014,7 +1014,7 @@ func TestUnifielderList_ConcurrentMerge(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			for range 20 {
-				list.Merge(src)
+				_ = list.Merge(src)
 			}
 		}()
 	}

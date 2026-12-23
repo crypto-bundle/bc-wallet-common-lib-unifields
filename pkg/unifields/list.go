@@ -46,6 +46,9 @@ import "sync"
 // collection unchanged. A nil callback is a no-op. Persistent callbacks registered
 // via RegisterCallback/RegisterCallbacks are invoked for every added value —
 // including merged ones — before the per-push callback, in registration order.
+// The first callback error aborts the operation (all-or-nothing for bulk paths)
+// and is returned by both the plain methods (Add/AddAll/Merge) and the *WithClb
+// variants.
 //
 // Thread safety: UnifielderList is safe for concurrent access by multiple goroutines.
 // Write methods (Add, AddWithClb, AddAll, AddAllWithClb, Merge, MergeWithClb,
@@ -200,11 +203,13 @@ func (u *UnifielderList) RegisterCallbacks(clbs ...CallbackFunc) {
 // ---------------------------------------------------------------------------
 
 // Add appends a clone of fld to the end of the list.
-func (u *UnifielderList) Add(fld Unifielder) {
+// The returned error is the first registered-callback error (see RegisterCallback):
+// a callback error aborts the add before the append. Nil on success.
+func (u *UnifielderList) Add(fld Unifielder) error {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 
-	_ = u.addNoLockWithClb(fld, nil) // nil callback is a no-op
+	return u.addNoLockWithClb(fld, nil) // nil callback is a no-op
 }
 
 // AddWithClb invokes clb for validation BEFORE the element is cloned and appended.
@@ -218,11 +223,14 @@ func (u *UnifielderList) AddWithClb(fld Unifielder, clb func(field Unifielder) e
 }
 
 // AddAll appends clones of flds preserving their order. Nil or empty input is a no-op.
-func (u *UnifielderList) AddAll(flds []Unifielder) {
+// The returned error is the first registered-callback error (see RegisterCallback):
+// a callback error aborts the whole batch before any append (all-or-nothing).
+// Nil on success.
+func (u *UnifielderList) AddAll(flds []Unifielder) error {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 
-	_ = u.addAllWithClbNoLock(flds, nil) // nil callback is a no-op
+	return u.addAllWithClbNoLock(flds, nil) // nil callback is a no-op
 }
 
 // AddAllWithClb invokes clb for each field BEFORE any element is cloned or appended
@@ -241,18 +249,21 @@ func (u *UnifielderList) AddAllWithClb(flds []Unifielder, clb func(field Unifiel
 
 // Merge appends clones of all elements from source to the end of the list.
 // A nil or empty source is a no-op. The source collection is never mutated.
-func (u *UnifielderList) Merge(source *UnifielderList) {
+// The returned error is the first registered-callback error (see RegisterCallback):
+// a callback error aborts the whole merge before any append (all-or-nothing).
+// Nil on success.
+func (u *UnifielderList) Merge(source *UnifielderList) error {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 
 	if source == nil {
-		return
+		return nil
 	}
 
 	source.mu.RLock()
 	defer source.mu.RUnlock()
 
-	_ = u.mergeWithClbNoLock(source.items, nil) // nil callback never errors
+	return u.mergeWithClbNoLock(source.items, nil) // nil callback is a no-op
 }
 
 // MergeWithClb invokes clb for each source element BEFORE any element is cloned or

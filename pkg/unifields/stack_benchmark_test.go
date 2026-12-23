@@ -48,7 +48,7 @@ func BenchmarkPushSingle(b *testing.B) {
 	fld := val.String("value")
 	for range b.N {
 		s := unifields.NewUnifielderStack()
-		s.Push(fld)
+		_ = s.Push(fld)
 	}
 }
 
@@ -61,7 +61,7 @@ func BenchmarkPushFieldsVariadic(b *testing.B) {
 	}
 	for range b.N {
 		s := unifields.NewUnifielderStack()
-		s.PushFields(fields...)
+		_ = s.PushFields(fields...)
 	}
 }
 
@@ -70,7 +70,7 @@ func BenchmarkPopSingle(b *testing.B) {
 	b.ReportAllocs()
 	for range b.N {
 		s := unifields.NewUnifielderStack()
-		s.Push(val.String("val"))
+		_ = s.Push(val.String("val"))
 		_ = s.Pop()
 	}
 }
@@ -80,7 +80,7 @@ func BenchmarkPopNBatch(b *testing.B) {
 	b.ReportAllocs()
 	for range b.N {
 		s := unifields.NewUnifielderStack()
-		s.PushFields(val.String("1"), val.Int(2), val.Float64(3.0))
+		_ = s.PushFields(val.String("1"), val.Int(2), val.Float64(3.0))
 		_ = s.PopN(2)
 	}
 }
@@ -90,7 +90,7 @@ func BenchmarkFlush(b *testing.B) {
 	b.ReportAllocs()
 	for range b.N {
 		s := unifields.NewUnifielderStack()
-		s.PushFields(val.String("1"), val.Int(2), val.Float64(3.0))
+		_ = s.PushFields(val.String("1"), val.Int(2), val.Float64(3.0))
 		_ = s.Flush()
 	}
 }
@@ -101,7 +101,7 @@ func BenchmarkFlushLarge(b *testing.B) {
 	for range b.N {
 		s := unifields.NewUnifielderStack()
 		for j := range 1000 {
-			s.Push(val.Int(j))
+			_ = s.Push(val.Int(j))
 		}
 		_ = s.Flush()
 	}
@@ -112,7 +112,7 @@ func BenchmarkGetTopPeek(b *testing.B) {
 	b.ReportAllocs()
 	for range b.N {
 		s := unifields.NewUnifielderStack()
-		s.Push(val.Int(100))
+		_ = s.Push(val.Int(100))
 		_ = s.GetTop()
 	}
 }
@@ -122,7 +122,7 @@ func BenchmarkClearThroughput(b *testing.B) {
 	b.ReportAllocs()
 	for range b.N {
 		s := unifields.NewUnifielderStack()
-		s.PushFields(val.String("1"), val.Int(2), val.Float64(3.0))
+		_ = s.PushFields(val.String("1"), val.Int(2), val.Float64(3.0))
 		s.Clear()
 	}
 }
@@ -132,7 +132,7 @@ func BenchmarkLenAccess(b *testing.B) {
 	b.ReportAllocs()
 	for range b.N {
 		s := unifields.NewUnifielderStack()
-		s.PushFields(
+		_ = s.PushFields(
 			val.String("1"), val.Int(2), val.Float64(3.0),
 			val.Uint(4), val.String("5"),
 		)

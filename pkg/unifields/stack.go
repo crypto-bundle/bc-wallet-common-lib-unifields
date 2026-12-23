@@ -43,8 +43,9 @@ import "sync"
 // Callback semantics: persistent callbacks registered via RegisterCallback/
 // RegisterCallbacks are invoked for every pushed value BEFORE it is cloned and
 // appended — in addition to (and before) the per-push callback of PushWithClb/
-// PushFieldsWithClb, in registration order. A callback error aborts the push
-// (all-or-nothing for batches). The per-push *WithClb API is unchanged.
+// PushFieldsWithClb, in registration order. The first callback error aborts the
+// push (all-or-nothing for batches) and is returned by both Push/PushFields and
+// the *WithClb variants. The per-push *WithClb API is unchanged.
 //
 // Thread safety: UnifielderStack is safe for concurrent access by multiple goroutines.
 // Write methods (Push, PushWithClb, PushFields, PushFieldsWithClb, Pop, PopN, Clear, Flush)
@@ -144,11 +145,13 @@ func (s *UnifielderStack) RegisterCallbacks(clbs ...CallbackFunc) {
 // ---------------------------------------------------------------------------
 
 // Push appends a clone of fld to the top of the stack.
-func (s *UnifielderStack) Push(fld Unifielder) {
+// The returned error is the first registered-callback error (see RegisterCallback):
+// a callback error aborts the push before the append. Nil on success.
+func (s *UnifielderStack) Push(fld Unifielder) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	_ = s.pushNoLockWithClb(fld, nil) // nil callback is a no-op
+	return s.pushNoLockWithClb(fld, nil) // nil callback is a no-op
 }
 
 // PushWithClb invokes clb for validation BEFORE the element is cloned and appended.
@@ -167,11 +170,14 @@ func (s *UnifielderStack) PushWithClb(fld Unifielder, clb func(field Unifielder)
 
 // PushFields appends clones of fields preserving their order. The last field
 // becomes the top of the stack. Nil or empty input is a no-op.
-func (s *UnifielderStack) PushFields(fields ...Unifielder) {
+// The returned error is the first registered-callback error (see RegisterCallback):
+// a callback error aborts the whole batch before any append (all-or-nothing).
+// Nil on success.
+func (s *UnifielderStack) PushFields(fields ...Unifielder) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	_ = s.pushFieldsNoLockWithClb(fields, nil) // nil callback is a no-op
+	return s.pushFieldsNoLockWithClb(fields, nil) // nil callback is a no-op
 }
 
 // PushFieldsWithClb invokes clb for each field BEFORE any element is cloned or appended

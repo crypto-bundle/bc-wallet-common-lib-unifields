@@ -48,7 +48,7 @@ func BenchmarkUnifielderListAddSingle(b *testing.B) {
 	fld := val.String("value")
 	for range b.N {
 		list := unifields.NewUnifielderList()
-		list.Add(fld)
+		_ = list.Add(fld)
 	}
 }
 
@@ -63,7 +63,7 @@ func BenchmarkUnifielderListAddAll10(b *testing.B) {
 	}
 	for range b.N {
 		list := unifields.NewUnifielderList()
-		list.AddAll(items)
+		_ = list.AddAll(items)
 	}
 }
 
@@ -76,7 +76,7 @@ func BenchmarkUnifielderListAddAll1000(b *testing.B) {
 	}
 	for range b.N {
 		list := unifields.NewUnifielderList()
-		list.AddAll(items)
+		_ = list.AddAll(items)
 	}
 }
 
@@ -122,8 +122,8 @@ func BenchmarkUnifielderListMergeTwoMediumLists(b *testing.B) {
 	b.ResetTimer()
 	for range b.N {
 		dst := unifields.NewUnifielderList()
-		dst.Merge(srcA)
-		dst.Merge(srcB)
+		_ = dst.Merge(srcA)
+		_ = dst.Merge(srcB)
 		_ = dst.Len()
 	}
 }
@@ -214,7 +214,7 @@ func BenchmarkUnifielderListClearFastReset(b *testing.B) {
 	for range b.N {
 		list := unifields.NewUnifielderList()
 		for i := range 200 {
-			list.Add(val.Int(i))
+			_ = list.Add(val.Int(i))
 		}
 		list.Clear()
 	}
@@ -224,7 +224,7 @@ func BenchmarkUnifielderListClearFastReset(b *testing.B) {
 func newUnifielderListValue(count int, prefix string) *unifields.UnifielderList {
 	list := unifields.NewUnifielderList()
 	for range count {
-		list.Add(val.String(prefix))
+		_ = list.Add(val.String(prefix))
 	}
 
 	return list
