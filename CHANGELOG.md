@@ -20,12 +20,12 @@
 ## [v0.1.0] — 2026-12-22
 
 ### Added
-- `gen.Unifield` — official adapter of `gen.Field` to the `unifielder.Unifielder` interface: constructor `gen.NewUnifield`, `Clone() unifielder.Unifielder`, `Field() Field` and delegating `MarshalTo*` methods. Consumers (e.g. `bc-wallet-common-lib-states`) no longer need private wrappers.
-- `gen.Field.IsEmpty()` — emptiness predicate consistent with `gen.MarshalTo`/`ErrEmptyField`: `true` exactly for fields whose read returns `ErrEmptyField` (zero-value Field, `gen.Err(nil)`).
-- Compile-time interface satisfaction assertions for all three implementations (`val.Unifield`, `ptr.UnifieldPtr`, `gen.Unifield`) and cross-implementation consistency tests.
+- `gen.Unifield` — adapter of `gen.Field` to `unifielder.Unifielder`: `gen.NewUnifield`, `Clone()`, `Field()`, `MarshalTo*`.
+- `gen.Field.IsEmpty()` — `true` exactly for fields whose read returns `ErrEmptyField`.
+- Compile-time interface satisfaction assertions and cross-implementation consistency tests.
 
 ### Changed
-- **Breaking**: the `unifielder.Unifielder` interface now declares the full typed read API — `MarshalToStr`, `MarshalToInt`/`Int8`–`Int64`, `MarshalToUint`/`Uint8`–`Uint64`, `MarshalToFloat32/64`, `MarshalToError`, `MarshalToTime` — in addition to `Clone()`. Any external implementations of the interface must add these methods.
+- **Breaking**: `unifielder.Unifielder` now declares the full typed read API (`MarshalToStr`, `MarshalToInt`/`Int8`–`Int64`, `MarshalToUint`/`Uint8`–`Uint64`, `MarshalToFloat32/64`, `MarshalToError`, `MarshalToTime`) in addition to `Clone()`. External implementations must add these methods.
 
 ## [v0.0.15] — 2026-12-22
 
