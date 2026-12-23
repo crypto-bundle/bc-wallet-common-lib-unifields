@@ -29,6 +29,8 @@ package unifields_test
 
 import (
 	"errors"
+	"fmt"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -101,7 +103,7 @@ func TestUnifielderStack_RegisterCallback_MultipleCallbacksInvokedPerPush(t *tes
 	})
 
 	// Plain Push — registered callbacks fire without any per-push callback.
-	stack.Push(val.String("one"))
+	_ = stack.Push(val.String("one"))
 	if firstCalls != 1 || secondCalls != 1 {
 		t.Fatalf("expected both callbacks once after Push, got %d and %d", firstCalls, secondCalls)
 	}
@@ -204,7 +206,7 @@ func TestUnifielderStack_RegisterCallback_ErrorAbortsPush(t *testing.T) {
 	t.Parallel()
 
 	stack := unifields.NewUnifielderStack()
-	stack.Push(val.String("before-registration"))
+	_ = stack.Push(val.String("before-registration"))
 
 	stack.RegisterCallback(func(_ unifields.Unifielder) error {
 		return errCallbackAbort
@@ -242,7 +244,7 @@ func TestUnifielderStack_RegisterCallback_Batch(t *testing.T) {
 			return nil
 		})
 
-		stack.PushFields(val.String("one"), val.String("two"), val.String("three"))
+		_ = stack.PushFields(val.String("one"), val.String("two"), val.String("three"))
 		if seen != 3 {
 			t.Fatalf("expected registered callback to see 3 fields, got %d", seen)
 		}
@@ -255,7 +257,7 @@ func TestUnifielderStack_RegisterCallback_Batch(t *testing.T) {
 		t.Parallel()
 
 		stack := unifields.NewUnifielderStack()
-		stack.Push(val.String("existing"))
+		_ = stack.Push(val.String("existing"))
 
 		var seen int
 		stack.RegisterCallback(func(_ unifields.Unifielder) error {
@@ -311,7 +313,7 @@ func TestUnifielderStack_RegisterCallback_NilCallbackIsNoop(t *testing.T) {
 	stack := unifields.NewUnifielderStack()
 	stack.RegisterCallback(nil)
 
-	stack.Push(val.String("one"))
+	_ = stack.Push(val.String("one"))
 	if stack.Len() != 1 {
 		t.Fatalf("expected Len() == 1, got %d", stack.Len())
 	}
@@ -338,8 +340,8 @@ func TestUnifielderStack_RegisterCallbacks_Variadic(t *testing.T) {
 		},
 	)
 
-	stack.Push(val.String("one"))
-	stack.Push(val.String("two"))
+	_ = stack.Push(val.String("one"))
+	_ = stack.Push(val.String("two"))
 
 	if firstCalls != 2 || secondCalls != 2 {
 		t.Fatalf("expected both callbacks twice, got %d and %d", firstCalls, secondCalls)
@@ -446,7 +448,7 @@ func TestUnifielderList_RegisterCallback_AddPaths(t *testing.T) {
 			return nil
 		})
 
-		list.Add(val.String("one"))
+		_ = list.Add(val.String("one"))
 		if err := list.AddWithClb(val.String("two"), func(_ unifields.Unifielder) error {
 			perPushCalls++
 
@@ -475,7 +477,7 @@ func TestUnifielderList_RegisterCallback_AddPaths(t *testing.T) {
 			return nil
 		})
 
-		list.AddAll([]unifields.Unifielder{val.String("one"), val.String("two")})
+		_ = list.AddAll([]unifields.Unifielder{val.String("one"), val.String("two")})
 		if err := list.AddAllWithClb([]unifields.Unifielder{val.String("three")}, nil); err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -493,7 +495,7 @@ func TestUnifielderList_RegisterCallback_MergePaths(t *testing.T) {
 	t.Parallel()
 
 	source := unifields.NewUnifielderList()
-	source.AddAll([]unifields.Unifielder{val.String("one"), val.String("two")})
+	_ = source.AddAll([]unifields.Unifielder{val.String("one"), val.String("two")})
 
 	t.Run("Merge", func(t *testing.T) {
 		t.Parallel()
@@ -507,7 +509,7 @@ func TestUnifielderList_RegisterCallback_MergePaths(t *testing.T) {
 			return nil
 		})
 
-		list.Merge(source)
+		_ = list.Merge(source)
 		if registeredCalls != 2 {
 			t.Fatalf("expected registered callback 2 times, got %d", registeredCalls)
 		}
@@ -552,7 +554,7 @@ func TestUnifielderList_RegisterCallback_ErrorAbortsAdd(t *testing.T) {
 		t.Parallel()
 
 		list := unifields.NewUnifielderList()
-		list.Add(val.String("before-registration"))
+		_ = list.Add(val.String("before-registration"))
 
 		list.RegisterCallback(func(_ unifields.Unifielder) error {
 			return errCallbackAbort
@@ -575,10 +577,10 @@ func TestUnifielderList_RegisterCallback_ErrorAbortsAdd(t *testing.T) {
 		t.Parallel()
 
 		source := unifields.NewUnifielderList()
-		source.AddAll([]unifields.Unifielder{val.String("one"), val.String("two")})
+		_ = source.AddAll([]unifields.Unifielder{val.String("one"), val.String("two")})
 
 		list := unifields.NewUnifielderList()
-		list.Add(val.String("existing"))
+		_ = list.Add(val.String("existing"))
 
 		var seen int
 		list.RegisterCallback(func(_ unifields.Unifielder) error {
@@ -613,4 +615,184 @@ func TestUnifielderList_RegisterCallback_Concurrent(t *testing.T) {
 		add:      list.AddWithClb,
 		len:      list.Len,
 	})
+}
+
+// ---------------------------------------------------------------------------
+// Plain mutators return the registered-callback error
+// ---------------------------------------------------------------------------
+
+// plainMutatorOps abstracts a plain (non-*WithClb) mutator of a collection.
+type plainMutatorOps struct {
+	mutate   func(flds ...unifields.Unifielder) error
+	register func(clb unifields.CallbackFunc)
+	length   func() int
+	items    func() []unifields.Unifielder
+}
+
+func toStrings(t *testing.T, flds []unifields.Unifielder) []string {
+	t.Helper()
+
+	out := make([]string, 0, len(flds))
+	for _, fld := range flds {
+		out = append(out, mustMarshalStr(t, fld))
+	}
+
+	return out
+}
+
+func TestPlainMutators_ReturnRegisteredCallbackError(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name string
+		ops  func() plainMutatorOps
+	}{
+		{
+			name: "stack Push",
+			ops: func() plainMutatorOps {
+				stack := unifields.NewUnifielderStack()
+
+				return plainMutatorOps{
+					mutate: func(flds ...unifields.Unifielder) error {
+						for _, fld := range flds {
+							if err := stack.Push(fld); err != nil {
+								return fmt.Errorf("push: %w", err)
+							}
+						}
+
+						return nil
+					},
+					register: stack.RegisterCallback,
+					length:   stack.Len,
+					items:    stack.Flush,
+				}
+			},
+		},
+		{
+			name: "stack PushFields",
+			ops: func() plainMutatorOps {
+				stack := unifields.NewUnifielderStack()
+
+				return plainMutatorOps{
+					mutate: func(flds ...unifields.Unifielder) error {
+						return stack.PushFields(flds...)
+					},
+					register: stack.RegisterCallback,
+					length:   stack.Len,
+					items:    stack.Flush,
+				}
+			},
+		},
+		{
+			name: "list Add",
+			ops: func() plainMutatorOps {
+				list := unifields.NewUnifielderList()
+
+				return plainMutatorOps{
+					mutate: func(flds ...unifields.Unifielder) error {
+						for _, fld := range flds {
+							if err := list.Add(fld); err != nil {
+								return fmt.Errorf("add: %w", err)
+							}
+						}
+
+						return nil
+					},
+					register: list.RegisterCallback,
+					length:   list.Len,
+					items:    list.Items,
+				}
+			},
+		},
+		{
+			name: "list AddAll",
+			ops: func() plainMutatorOps {
+				list := unifields.NewUnifielderList()
+
+				return plainMutatorOps{
+					mutate: func(flds ...unifields.Unifielder) error {
+						if err := list.AddAll(flds); err != nil {
+							return fmt.Errorf("add all: %w", err)
+						}
+
+						return nil
+					},
+					register: list.RegisterCallback,
+					length:   list.Len,
+					items:    list.Items,
+				}
+			},
+		},
+		{
+			name: "list Merge",
+			ops: func() plainMutatorOps {
+				list := unifields.NewUnifielderList()
+
+				return plainMutatorOps{
+					mutate: func(flds ...unifields.Unifielder) error {
+						source := unifields.NewUnifielderList()
+						if err := source.AddAll(flds); err != nil {
+							return fmt.Errorf("seed source: %w", err)
+						}
+
+						if err := list.Merge(source); err != nil {
+							return fmt.Errorf("merge: %w", err)
+						}
+
+						return nil
+					},
+					register: list.RegisterCallback,
+					length:   list.Len,
+					items:    list.Items,
+				}
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			t.Run("rejecting registered callback", func(t *testing.T) {
+				t.Parallel()
+
+				ops := tc.ops()
+				if err := ops.mutate(val.String("existing")); err != nil {
+					t.Fatalf("seed: unexpected error: %v", err)
+				}
+
+				ops.register(func(_ unifields.Unifielder) error {
+					return errCallbackAbort
+				})
+
+				err := ops.mutate(val.String("rejected"))
+				if !errors.Is(err, errCallbackAbort) {
+					t.Fatalf("expected callback error, got %v", err)
+				}
+				if ops.length() != 1 {
+					t.Fatalf("expected unchanged length 1, got %d", ops.length())
+				}
+				if got := toStrings(t, ops.items()); !slices.Equal(got, []string{"existing"}) {
+					t.Errorf("got %v, want [existing]", got)
+				}
+			})
+
+			t.Run("accepting registered callback", func(t *testing.T) {
+				t.Parallel()
+
+				ops := tc.ops()
+
+				err := ops.mutate(val.String("one"), val.String("two"))
+				if err != nil {
+					t.Fatalf("expected nil error, got %v", err)
+				}
+				if ops.length() != 2 {
+					t.Fatalf("expected length 2, got %d", ops.length())
+				}
+				if got := toStrings(t, ops.items()); !slices.Equal(got, []string{"one", "two"}) {
+					t.Errorf("got %v, want [one two]", got)
+				}
+			})
+		})
+	}
 }

@@ -120,8 +120,9 @@ Key properties of the collections:
   regular GC garbage.
 - **Nil-callback strategy via nil checks.** The no-lock helpers delegate validation to
   `callbacks.run(fld, clb)`; a nil `clb` is handled inside `run` (no-op). Plain
-  `Push`/`PushFields`/`Add`/`AddAll`/`Merge` wrappers pass `nil`. There is no `nopeCallback`
-  package-level func in the root package.
+  `Push`/`PushFields`/`Add`/`AddAll`/`Merge` wrappers pass `nil` and return the first
+  registered-callback error from `run` (nil on success; abort-before-append semantics).
+  There is no `nopeCallback` package-level func in the root package.
 - **Persistent callbacks via `callbackRegistry`.** Each collection holds a
   `*callbackRegistry` (`callback.go`) — a mutex-guarded slice of `CallbackFunc`.
   `RegisterCallback`/`RegisterCallbacks` append callbacks (nil ones skipped, no removal

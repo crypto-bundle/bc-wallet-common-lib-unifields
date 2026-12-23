@@ -1,5 +1,10 @@
 # Change Log
 
+## [v0.2.2] — 2026-12-23
+
+### Changed
+- **Breaking**: `UnifielderStack.Push`/`PushFields` and `UnifielderList.Add`/`AddAll`/`Merge` now return the first registered-callback error (nil on success) instead of discarding it — soft break: statement-style call sites keep compiling. Abort semantics unchanged: a callback error aborts the push/add before the append (all-or-nothing for batches).
+
 ## [v0.2.1] — 2026-12-23
 
 ### Added

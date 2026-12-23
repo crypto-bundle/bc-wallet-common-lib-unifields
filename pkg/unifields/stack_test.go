@@ -78,7 +78,7 @@ func TestPushPopLIFOOrdering(t *testing.T) {
 
 			stack := unifields.NewUnifielderStack()
 			for _, v := range tc.values {
-				stack.Push(val.String(v))
+				_ = stack.Push(val.String(v))
 			}
 			if stack.Len() != len(tc.values) {
 				t.Fatalf("expected Len() == %d, got %d", len(tc.values), stack.Len())
@@ -125,7 +125,7 @@ func TestPopFieldAlias(t *testing.T) {
 	t.Parallel()
 
 	stack := unifields.NewUnifielderStack()
-	stack.Push(val.Int(42))
+	_ = stack.Push(val.Int(42))
 
 	result := stack.PopField()
 	if result == nil {
@@ -163,7 +163,7 @@ func TestPopN(t *testing.T) {
 		t.Parallel()
 
 		stack := unifields.NewUnifielderStack()
-		stack.Push(val.Int(1))
+		_ = stack.Push(val.Int(1))
 
 		if got := stack.PopN(0); got != nil {
 			t.Errorf("expected nil for n == 0, got %+v", got)
@@ -180,9 +180,9 @@ func TestPopN(t *testing.T) {
 		t.Parallel()
 
 		stack := unifields.NewUnifielderStack()
-		stack.Push(val.String("1"))
-		stack.Push(val.Int(2))
-		stack.Push(val.Float64(3))
+		_ = stack.Push(val.String("1"))
+		_ = stack.Push(val.Int(2))
+		_ = stack.Push(val.Float64(3))
 
 		popped := stack.PopN(2)
 		if len(popped) != 2 {
@@ -227,7 +227,7 @@ func TestPopN(t *testing.T) {
 		t.Parallel()
 
 		stack := unifields.NewUnifielderStack()
-		stack.Push(val.Int(1))
+		_ = stack.Push(val.Int(1))
 
 		all := stack.PopN(5)
 		if len(all) != 1 {
@@ -267,7 +267,7 @@ func TestGetTopPeek(t *testing.T) {
 		t.Parallel()
 
 		stack := unifields.NewUnifielderStack()
-		stack.Push(val.String("first"))
+		_ = stack.Push(val.String("first"))
 
 		for range 2 {
 			top := stack.GetTop()
@@ -306,8 +306,8 @@ func TestGetTopPeek(t *testing.T) {
 		t.Parallel()
 
 		stack := unifields.NewUnifielderStack()
-		stack.Push(val.Int(1))
-		stack.Push(val.Int(2))
+		_ = stack.Push(val.Int(1))
+		_ = stack.Push(val.Int(2))
 
 		top := stack.GetTop()
 		var got int
@@ -331,9 +331,9 @@ func TestFlush(t *testing.T) {
 		t.Parallel()
 
 		stack := unifields.NewUnifielderStack()
-		stack.Push(val.Int(1))
-		stack.Push(val.Int(2))
-		stack.Push(val.Int(3))
+		_ = stack.Push(val.Int(1))
+		_ = stack.Push(val.Int(2))
+		_ = stack.Push(val.Int(3))
 
 		flushed := stack.Flush()
 		if len(flushed) != 3 {
@@ -371,9 +371,9 @@ func TestClear(t *testing.T) {
 	t.Parallel()
 
 	stack := unifields.NewUnifielderStack()
-	stack.Push(val.Int(1))
-	stack.Push(val.Int(2))
-	stack.Push(val.Int(3))
+	_ = stack.Push(val.Int(1))
+	_ = stack.Push(val.Int(2))
+	_ = stack.Push(val.Int(3))
 
 	stack.Clear()
 	if stack.Len() != 0 {
@@ -399,12 +399,12 @@ func TestLen(t *testing.T) {
 		t.Errorf("expected initial Len() == 0, got %d", stack.Len())
 	}
 
-	stack.Push(val.Int(1))
+	_ = stack.Push(val.Int(1))
 	if stack.Len() != 1 {
 		t.Errorf("expected Len() == 1, got %d", stack.Len())
 	}
 
-	stack.PushFields(val.Int(2), val.Int(3))
+	_ = stack.PushFields(val.Int(2), val.Int(3))
 	if stack.Len() != 3 {
 		t.Errorf("expected Len() == 3, got %d", stack.Len())
 	}
@@ -436,7 +436,7 @@ func TestPushFields(t *testing.T) {
 		t.Parallel()
 
 		stack := unifields.NewUnifielderStack()
-		stack.PushFields(val.String("one"), val.Int(2), val.Float64(3))
+		_ = stack.PushFields(val.String("one"), val.Int(2), val.Float64(3))
 		if stack.Len() != 3 {
 			t.Fatalf("expected Len() == 3, got %d", stack.Len())
 		}
@@ -455,13 +455,13 @@ func TestPushFields(t *testing.T) {
 		t.Parallel()
 
 		stack := unifields.NewUnifielderStack()
-		stack.PushFields() // variadic nil
+		_ = stack.PushFields() // variadic nil
 		if stack.Len() != 0 {
 			t.Errorf("expected Len() == 0 after nil PushFields, got %d", stack.Len())
 		}
 
 		var fields []unifields.Unifielder = nil
-		stack.PushFields(fields...)
+		_ = stack.PushFields(fields...)
 		if stack.Len() != 0 {
 			t.Errorf("expected Len() == 0 after nil slice PushFields, got %d", stack.Len())
 		}
@@ -522,7 +522,7 @@ func TestPushWithClb(t *testing.T) {
 		t.Parallel()
 
 		stack := unifields.NewUnifielderStack()
-		stack.Push(val.Int(1))
+		_ = stack.Push(val.Int(1))
 
 		err := stack.PushWithClb(val.Int(2), func(field unifields.Unifielder) error {
 			return errCallbackAbort
@@ -704,8 +704,8 @@ func TestImmutabilityOnPush(t *testing.T) {
 	// each Pop returns the original value and a third Pop finds the stack empty.
 	stack := unifields.NewUnifielderStack()
 	original := val.String("value")
-	stack.Push(original)
-	stack.Push(original)
+	_ = stack.Push(original)
+	_ = stack.Push(original)
 
 	for i := range 2 {
 		popped := stack.Pop()
@@ -729,8 +729,8 @@ func TestImmutabilityReturnedElements(t *testing.T) {
 	t.Parallel()
 
 	stack := unifields.NewUnifielderStack()
-	stack.Push(val.Int(1))
-	stack.Push(val.Int(2))
+	_ = stack.Push(val.Int(1))
+	_ = stack.Push(val.Int(2))
 
 	// Flush returns clones — mutating them (via re-push + isolation) must not
 	// corrupt the source stack state.
@@ -744,7 +744,7 @@ func TestImmutabilityReturnedElements(t *testing.T) {
 
 	// Push the popped elements into a second stack and drain it — values intact.
 	other := unifields.NewUnifielderStack()
-	other.PushFields(first...)
+	_ = other.PushFields(first...)
 	second := other.Flush()
 	if len(second) != 2 {
 		t.Fatalf("expected 2 re-flushed, got %d", len(second))
@@ -768,10 +768,10 @@ func TestPolymorphicStorage(t *testing.T) {
 	t.Parallel()
 
 	stack := unifields.NewUnifielderStack()
-	stack.Push(val.String("val-impl"))
-	stack.Push(gen.Int(200))
-	stack.Push(val.Float64(3.14))
-	stack.Push(gen.String("gen-impl"))
+	_ = stack.Push(val.String("val-impl"))
+	_ = stack.Push(gen.Int(200))
+	_ = stack.Push(val.Float64(3.14))
+	_ = stack.Push(gen.String("gen-impl"))
 
 	if stack.Len() != 4 {
 		t.Fatalf("expected 4 elements, got %d", stack.Len())
@@ -821,7 +821,7 @@ func TestConcurrentAccess(t *testing.T) {
 			for i := range opsPerGoroutine {
 				switch i % 5 {
 				case 0:
-					stack.Push(val.Int(id*1000 + i))
+					_ = stack.Push(val.Int(id*1000 + i))
 				case 1:
 					_ = stack.PushWithClb(val.Int(id*1000+i), func(field unifields.Unifielder) error {
 						return nil
