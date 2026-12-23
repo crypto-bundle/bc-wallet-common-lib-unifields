@@ -44,9 +44,11 @@ directly; no adapter wrappers are involved.
 pkg/unifields/
 ├── doc.go                        # Package-level godoc + AI reference
 ├── unifielder.go                 # Unifielder interface definition + cloneUnifielder helper
+├── callback.go                   # CallbackFunc type + callbackRegistry (persistent callbacks)
 ├── stack.go                      # UnifielderStack — impl-agnostic LIFO stack (thread-safe, no pooling)
 ├── list.go                       # UnifielderList — impl-agnostic ordered list (thread-safe, no pooling)
 ├── unifielder_consistency_test.go # Cross-implementation consistency tests + compile-time interface assertions
+├── callback_test.go              # Persistent callback registration tests (stack + list, concurrent)
 ├── stack_test.go                 # UnifielderStack unit tests (+ concurrent tests)
 ├── stack_benchmark_test.go       # UnifielderStack benchmarks
 ├── list_test.go                  # UnifielderList unit tests (+ concurrent tests)
@@ -116,9 +118,17 @@ Key properties of the collections:
 - **No pooling.** `pop`/`popNNolockInt`/`flush`/`clearNoLock`/`removeAfterNoLock`/`removeBeforeNoLock`
   only reslice the backing slice; removed elements are never returned to a pool and become
   regular GC garbage.
-- **Nil-callback strategy via nil checks.** The no-lock helpers guard with `if clb != nil`;
-  plain `Push`/`PushFields`/`Add`/`Merge` wrappers pass `nil`. There is no `nopeCallback`
+- **Nil-callback strategy via nil checks.** The no-lock helpers delegate validation to
+  `callbacks.run(fld, clb)`; a nil `clb` is handled inside `run` (no-op). Plain
+  `Push`/`PushFields`/`Add`/`AddAll`/`Merge` wrappers pass `nil`. There is no `nopeCallback`
   package-level func in the root package.
+- **Persistent callbacks via `callbackRegistry`.** Each collection holds a
+  `*callbackRegistry` (`callback.go`) — a mutex-guarded slice of `CallbackFunc`.
+  `RegisterCallback`/`RegisterCallbacks` append callbacks (nil ones skipped, no removal
+  API). Push-time invocation works on a per-value snapshot taken under the registry's
+  read lock: registered callbacks run in registration order, then the per-push `clb`.
+  The registry field is a pointer with nil-safe methods, so zero-value collections
+  (`&UnifielderStack{}`) keep working.
 - **No imports of `val`/`ptr`/`gen`** — the root package depends only on the interface
   defined in `unifielder.go`.
 - **Cloning goes through `cloneUnifielder`** — a helper that type-asserts `fld.Clone()` back
@@ -217,6 +227,21 @@ Unifielder*. The root collections rely on the contract through `cloneUnifielder`
 assert back to the concrete type (`f.Clone().(val.Unifield)`). Compile-time satisfaction is
 asserted in the root test package only (`unifielder_consistency_test.go`), where importing
 the children is allowed.
+
+### Persistent callbacks (`callbackRegistry`)
+Both collections support long-lived validation callbacks registered after construction
+(`RegisterCallback` for one, `RegisterCallbacks` for several):
+- Invoked for EVERY added value — stack pushes (single and batch) and list adds,
+  including values merged from another list — BEFORE clone/append.
+- Invocation order per value: registered callbacks in registration order, then the
+  per-push callback of a `*WithClb` call (if any).
+- A callback error aborts the operation; bulk paths stay all-or-nothing.
+- Thread safety: registration takes the registry's own `Lock`; invocation snapshots the
+  slice under `RLock` per value and runs callbacks WITHOUT holding the registry lock, so
+  a callback may register further callbacks. Callbacks DO run while the collection write
+  lock is held — they must not call back into the same collection (same restriction as
+  per-push callbacks).
+- No removal API: registered callbacks live as long as the collection instance.
 
 ### UnifielderList design conventions
 
