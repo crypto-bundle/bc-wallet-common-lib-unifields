@@ -132,7 +132,6 @@ linters:
       - path: doc\.go
         linters:
           - goheader
-          - gci
 
       - path: unified_field_ptr\.go
         linters:
@@ -151,15 +150,6 @@ linters:
         linters:
          - lll
   settings:
-    gci:
-      sections:
-        - standard
-        - alias
-        - localmodule
-        - default
-        - prefix(github.com/crypto-bundle/)
-        - dot
-        - blank
     revive:
       rules:
         - name: unexported-return
@@ -227,6 +217,9 @@ formatters:
     - gci
     - gofmt
     - goimports
+  exclusions:
+    paths:
+      - doc\.go
   settings:
     gci:
       sections:
